@@ -1,31 +1,65 @@
 import React, { useState, useEffect } from 'react';
-import { X, MessageSquareHeart, Star, Send, Copy, Check, Sparkles, Mail } from 'lucide-react';
+import { 
+  X, 
+  MessageSquareHeart, 
+  Star, 
+  Send, 
+  Copy, 
+  Check, 
+  Sparkles, 
+  Mail, 
+  Bug, 
+  Lightbulb, 
+  CreditCard, 
+  AlertCircle,
+  CheckCircle
+} from 'lucide-react';
 import { SUPPORT_EMAIL, createSupportMailto } from '../supportConfig';
+import { submitFeedback } from '../services/feedbackService';
+import { trackProductEvent } from '../services/analytics';
 
 interface FeedbackModalProps {
   isOpen: boolean;
   onClose: () => void;
   strategyName?: string;
+  initialMode?: 'feedback' | 'problem';
 }
+
+const CATEGORIES = [
+  { id: 'feature_request', label: 'Feature Request', icon: Lightbulb },
+  { id: 'bug', label: 'Bug / Defect', icon: Bug },
+  { id: 'usability', label: 'Usability / UX', icon: Sparkles },
+  { id: 'ai_feedback', label: 'AI Strategy Quality', icon: MessageSquareHeart },
+  { id: 'payment', label: 'Payment / Subscription', icon: CreditCard },
+  { id: 'other', label: 'Other Feedback', icon: AlertCircle },
+];
 
 export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   isOpen,
   onClose,
   strategyName = '',
+  initialMode = 'feedback',
 }) => {
   const [rating, setRating] = useState<number>(5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const [category, setCategory] = useState<string>('strategy_quality');
+  const [category, setCategory] = useState<string>(initialMode === 'problem' ? 'bug' : 'feature_request');
   const [businessName, setBusinessName] = useState<string>(strategyName);
   const [feedbackText, setFeedbackText] = useState<string>('');
-  const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
 
   useEffect(() => {
     if (strategyName) {
       setBusinessName(strategyName);
     }
   }, [strategyName]);
+
+  useEffect(() => {
+    if (initialMode === 'problem') {
+      setCategory('bug');
+    }
+  }, [initialMode]);
 
   // Handle ESC key
   useEffect(() => {
@@ -40,18 +74,8 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
 
   if (!isOpen) return null;
 
-  const categories = [
-    { id: 'strategy_quality', label: 'Strategy Quality' },
-    { id: 'financial_projections', label: 'Financial Projections' },
-    { id: 'swot_analysis', label: 'SWOT Analysis' },
-    { id: 'market_competition', label: 'Market & Competition' },
-    { id: 'ai_advisor', label: 'AI Advisor Chat' },
-    { id: 'feature_request', label: 'Feature Request' },
-    { id: 'other', label: 'General Experience' },
-  ];
-
   const buildFeedbackBody = () => {
-    const selectedCategoryLabel = categories.find((c) => c.id === category)?.label || category;
+    const selectedCategoryLabel = CATEGORIES.find((c) => c.id === category)?.label || category;
     return `StratIQ Feedback Report
 ----------------------------------------
 Rating: ${rating} / 5 Stars
@@ -62,6 +86,34 @@ User Feedback:
 ${feedbackText || '(No additional comments)'}
 ----------------------------------------
 Submitted via StratIQ App`;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackText.trim()) return;
+
+    setIsSubmitting(true);
+    try {
+      const selectedCategoryLabel = CATEGORIES.find((c) => c.id === category)?.label || category;
+      await submitFeedback({
+        rating,
+        category: selectedCategoryLabel,
+        comment: feedbackText.trim(),
+        businessName: businessName.trim() || undefined,
+      });
+
+      trackProductEvent('task_completed', {
+        label: `feedback_${category}`,
+        value: rating,
+      });
+
+      setIsSubmitted(true);
+    } catch (err) {
+      console.warn('Feedback submit error:', err);
+      setIsSubmitted(true);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSendViaEmail = () => {
@@ -88,7 +140,6 @@ Submitted via StratIQ App`;
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="feedback-modal-title"
     >
       <div
         className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-7 text-slate-100 animate-scaleUp overflow-hidden"
@@ -98,190 +149,151 @@ Submitted via StratIQ App`;
         <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none" />
 
         {/* Header */}
-        <div className="flex items-start justify-between mb-5">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 text-indigo-400">
-              <MessageSquareHeart size={20} />
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center">
+              <MessageSquareHeart size={18} />
             </div>
             <div>
-              <h3 id="feedback-modal-title" className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                Send Feedback
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  Direct Support
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Help us improve StratIQ. Your comments go straight to our team at{' '}
-                <span className="text-indigo-400 font-medium">{SUPPORT_EMAIL}</span>.
+              <h2 className="text-base font-bold text-white tracking-tight">
+                {initialMode === 'problem' ? 'Report a Problem' : 'Founder Feedback & Suggestions'}
+              </h2>
+              <p className="text-xs text-slate-400">
+                Help us make StratIQ the best AI co-founder experience.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close feedback modal"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            aria-label="Close"
           >
             <X size={18} />
           </button>
         </div>
 
         {isSubmitted ? (
-          <div className="py-8 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Check size={28} />
+          <div className="py-8 text-center space-y-4 animate-fadeIn">
+            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
+              <CheckCircle size={24} />
             </div>
-            <div>
-              <h4 className="text-base font-bold text-white">Thank You for Your Feedback!</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 leading-relaxed">
-                Your email client was opened to send your feedback directly to {SUPPORT_EMAIL}. We carefully review all suggestions to make your AI Co-Founder better.
-              </p>
-            </div>
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-colors shadow-lg shadow-indigo-600/30"
-              >
-                Done
-              </button>
-            </div>
+            <h3 className="text-lg font-bold text-white">Thank You for Your Feedback!</h3>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              Our engineering and product team reviews every submission. Need immediate assistance? Reach us directly at{' '}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="text-indigo-400 underline font-medium">
+                {SUPPORT_EMAIL}
+              </a>.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+            >
+              Close Window
+            </button>
           </div>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendViaEmail();
-            }}
-            className="space-y-4"
-          >
+          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             {/* Rating Stars */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                How would you rate your strategy quality?
+              <label className="block font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                Overall Experience Rating
               </label>
               <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => {
-                  const active = (hoverRating ?? rating) >= star;
-                  return (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(star)}
-                      onMouseEnter={() => setHoverRating(star)}
-                      onMouseLeave={() => setHoverRating(null)}
-                      className="p-1 rounded-md text-slate-600 hover:text-amber-400 transition-colors focus:outline-none focus:ring-1 focus:ring-amber-400"
-                      aria-label={`${star} star${star > 1 ? 's' : ''}`}
-                    >
-                      <Star
-                        size={22}
-                        className={active ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}
-                      />
-                    </button>
-                  );
-                })}
-                <span className="text-xs text-slate-400 ml-2 font-medium">
-                  {rating === 5 && 'Outstanding'}
-                  {rating === 4 && 'Very Good'}
-                  {rating === 3 && 'Decent / Needs Tuning'}
-                  {rating === 2 && 'Below Expectations'}
-                  {rating === 1 && 'Needs Significant Work'}
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    onMouseEnter={() => setHoverRating(star)}
+                    onMouseLeave={() => setHoverRating(null)}
+                    className="p-1 text-slate-600 hover:scale-110 transition-transform focus:outline-none"
+                  >
+                    <Star
+                      size={24}
+                      className={`${
+                        (hoverRating !== null ? hoverRating >= star : rating >= star)
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-700'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="ml-2 text-xs font-semibold text-amber-400">
+                  {rating === 5 ? 'Exceptional' : rating === 4 ? 'Good' : rating === 3 ? 'Average' : 'Needs Work'}
                 </span>
               </div>
             </div>
 
-            {/* Category */}
+            {/* Category selection */}
             <div>
-              <label htmlFor="feedback-category" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Feedback Focus Area
+              <label className="block font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                Feedback Category
               </label>
-              <select
-                id="feedback-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id} className="bg-slate-900 text-slate-100">
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Business/Strategy Context */}
-            <div>
-              <label htmlFor="feedback-business-name" className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Strategy / Business Name (Optional)
-              </label>
-              <input
-                id="feedback-business-name"
-                type="text"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g., NovaAI CRM, EcoClean Delivery"
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-200 text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-              />
-            </div>
-
-            {/* Qualitative Feedback Text */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="feedback-comments" className="text-xs font-semibold text-slate-300">
-                  What was helpful or what could be improved?
-                </label>
-                <span className="text-[10px] text-slate-500">{feedbackText.length}/800</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategory(cat.id)}
+                      className={`p-2 rounded-xl border text-left flex items-center gap-2 transition ${
+                        category === cat.id
+                          ? 'bg-indigo-600/20 border-indigo-500 text-white font-semibold'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Icon size={14} className="shrink-0 text-indigo-400" />
+                      <span className="truncate">{cat.label}</span>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
+
+            {/* Feedback details */}
+            <div>
+              <label className="block font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                Your Comments / What happened?
+              </label>
               <textarea
-                id="feedback-comments"
-                rows={4}
-                maxLength={800}
                 value={feedbackText}
                 onChange={(e) => setFeedbackText(e.target.value)}
-                placeholder="Share your thoughts on the depth of the analysis, market insights, financial calculations, or suggest a new tool..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-200 text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all resize-none leading-relaxed"
+                placeholder="What went well? What can be improved? If reporting an issue, describe what you were trying to do..."
+                rows={4}
+                required
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             {/* Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
               <button
                 type="button"
-                id="feedback-copy-btn"
-                data-testid="feedback-copy-btn"
-                onClick={handleCopy}
-                className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors border border-slate-700/60 cursor-pointer"
-                title="Copy feedback to clipboard"
+                onClick={handleSendViaEmail}
+                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition"
+                title="Send directly using your email client"
               >
-                {isCopied ? (
-                  <>
-                    <Check size={14} className="text-emerald-400" />
-                    <span className="text-emerald-400">Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} />
-                    <span>Copy Text</span>
-                  </>
-                )}
+                <Mail size={13} />
+                <span>Send via Email Client</span>
               </button>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  id="feedback-cancel-btn"
-                  onClick={onClose}
-                  className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-slate-400 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                  onClick={handleCopy}
+                  className="px-3 py-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white transition"
                 >
-                  Cancel
+                  {isCopied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                 </button>
                 <button
                   type="submit"
-                  id="feedback-submit-email-btn"
-                  data-testid="feedback-submit-email-btn"
-                  className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition-all cursor-pointer"
+                  disabled={isSubmitting || !feedbackText.trim()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition disabled:opacity-50 shadow-lg shadow-indigo-600/20"
                 >
-                  <Mail size={14} />
-                  <span>Send via Email</span>
+                  <Send size={13} />
+                  <span>{isSubmitting ? 'Sending...' : 'Submit Feedback'}</span>
                 </button>
               </div>
             </div>
@@ -291,5 +303,3 @@ Submitted via StratIQ App`;
     </div>
   );
 };
-
-export default FeedbackModal;

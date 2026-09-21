@@ -210,3 +210,35 @@ export async function verifySubscriptionPayment(payload: {
   const data = await response.json();
   return data;
 }
+
+/**
+ * Cancel active subscription on backend API
+ */
+export async function cancelSubscription(): Promise<{ success: boolean; message: string }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    return { success: false, message: 'Authentication required.' };
+  }
+
+  const apiUrl = getBackendApiUrl();
+  const idToken = await currentUser.getIdToken();
+
+  try {
+    const response = await fetch(`${apiUrl}/api/subscription/cancel`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${idToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    const data = await response.json();
+    return data;
+  } catch (err: any) {
+    return {
+      success: false,
+      message: err.message || 'Failed to communicate with subscription server.'
+    };
+  }
+}
+

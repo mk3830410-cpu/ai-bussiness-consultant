@@ -295,33 +295,34 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
   };
 
   // Export as Formatted CSV (RFC 4180 compliant)
-  const handleExportCSV = () => {
-    const exportItems = getIdeasToExport();
+  const handleExportCSV = (forceAll: boolean = false) => {
+    const exportItems = forceAll ? ideas : getIdeasToExport();
     if (exportItems.length === 0) {
       showToast('No business ideas available to export', 'error');
       return;
     }
 
-    const escapeCSV = (value: any): string => {
+    const escapeCSV = (value: unknown): string => {
       if (value === null || value === undefined) return '""';
       const str = String(value);
       const escaped = str.replace(/"/g, '""');
       return `"${escaped}"`;
     };
 
-    const headers = ['ID', 'Title', 'Industry', 'Status', 'Description', 'Tags', 'Created Date', 'Created Timestamp'];
+    const headers = ['Idea ID', 'Title', 'Industry', 'Status', 'Description', 'Tags', 'Created Date', 'Created ISO'];
     const rows = exportItems.map(idea => [
       escapeCSV(idea.id),
       escapeCSV(idea.title),
       escapeCSV(idea.industry),
       escapeCSV(idea.status || 'new'),
       escapeCSV(idea.description),
-      escapeCSV((idea.tags || []).join(', ')),
+      escapeCSV((idea.tags || []).join('; ')),
       escapeCSV(new Date(idea.createdAt).toLocaleDateString()),
-      escapeCSV(idea.createdAt),
+      escapeCSV(new Date(idea.createdAt).toISOString()),
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+    // Prepend UTF-8 BOM (\uFEFF) for universal spreadsheet compatibility (Excel, Numbers, Google Sheets)
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -482,6 +483,19 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Direct One-Click Export CSV Button */}
+          {ideas.length > 0 && (
+            <button
+              id="ideas-export-csv-direct-btn"
+              onClick={() => handleExportCSV(selectedIds.size === 0)}
+              className="px-3.5 py-2.5 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 font-semibold rounded-xl text-sm border border-emerald-500/40 transition-all duration-200 shadow-sm flex items-center gap-2"
+              title="Export all saved business ideas as a CSV file for offline spreadsheet management"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <span>{selectedIds.size > 0 ? `Export CSV (${selectedIds.size})` : 'Export CSV'}</span>
+            </button>
+          )}
+
           {/* Export Button with Formatted JSON / CSV Menu */}
           {ideas.length > 0 && (
             <div className="relative" ref={exportMenuRef}>
@@ -493,7 +507,7 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
               >
                 <Download className="w-4 h-4 text-indigo-400" />
                 <span>
-                  {selectedIds.size > 0 ? `Export (${selectedIds.size} Selected)` : `Export Ideas`}
+                  {selectedIds.size > 0 ? `More Exports (${selectedIds.size})` : `Export Options`}
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isExportMenuOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -515,6 +529,46 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
 
                   <div className="py-1 space-y-1">
                     <button
+                      id="ideas-export-csv-all-btn"
+                      onClick={() => handleExportCSV(true)}
+                      className="w-full px-3 py-2.5 rounded-xl text-left hover:bg-gray-800 text-gray-200 hover:text-white transition-colors flex items-start gap-3 group"
+                    >
+                      <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span>Export All Ideas (CSV)</span>
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">.csv</span>
+                        </div>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Complete backup of all {ideas.length} saved ventures for offline Excel/Sheets.
+                        </p>
+                      </div>
+                    </button>
+
+                    {selectedIds.size > 0 && (
+                      <button
+                        id="ideas-export-csv-selected-btn"
+                        onClick={() => handleExportCSV(false)}
+                        className="w-full px-3 py-2.5 rounded-xl text-left hover:bg-gray-800 text-gray-200 hover:text-white transition-colors flex items-start gap-3 group"
+                      >
+                        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
+                          <CheckSquare className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold flex items-center gap-1.5">
+                            <span>Export Selected ({selectedIds.size} Ideas)</span>
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">.csv</span>
+                          </div>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            Export only the currently checked ventures.
+                          </p>
+                        </div>
+                      </button>
+                    )}
+
+                    <button
                       id="ideas-export-json-btn"
                       onClick={handleExportJSON}
                       className="w-full px-3 py-2.5 rounded-xl text-left hover:bg-gray-800 text-gray-200 hover:text-white transition-colors flex items-start gap-3 group"
@@ -529,25 +583,6 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
                         </div>
                         <p className="text-[11px] text-gray-400 mt-0.5">
                           Formatted JSON with full schema, tags, and timestamps.
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      id="ideas-export-csv-btn"
-                      onClick={handleExportCSV}
-                      className="w-full px-3 py-2.5 rounded-xl text-left hover:bg-gray-800 text-gray-200 hover:text-white transition-colors flex items-start gap-3 group"
-                    >
-                      <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
-                        <FileSpreadsheet className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <span>Export as CSV</span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">.csv</span>
-                        </div>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Spreadsheet file for Excel, Google Sheets, or Airtable.
                         </p>
                       </div>
                     </button>
@@ -711,6 +746,15 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
                   <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">
                     {selectedIds.size} of {ideas.length} selected
                   </span>
+                  <button
+                    id="ideas-selection-export-csv-btn"
+                    onClick={() => handleExportCSV(false)}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 hover:text-white border border-emerald-500/40 text-[11px] font-semibold transition-colors cursor-pointer"
+                    title="Export selected ideas as CSV"
+                  >
+                    <FileSpreadsheet className="w-3 h-3 text-emerald-400" />
+                    <span>Export to CSV</span>
+                  </button>
                   <button
                     onClick={() => setSelectedIds(new Set())}
                     className="text-gray-400 hover:text-white underline text-[11px]"

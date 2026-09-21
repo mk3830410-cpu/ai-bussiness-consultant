@@ -4,6 +4,8 @@ import {
   BuildStageDefinition, 
   StrategyResponse, 
   WizardData,
+  IdeaStageData,
+  WebsiteStageData,
   ValidationStageData,
   CustomerStageData,
   BusinessModelStageData,
@@ -20,82 +22,110 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export const BUILD_STAGES: BuildStageDefinition[] = [
   {
-    id: 'validation',
+    id: 'idea',
     stageNumber: '01',
-    title: 'Validation',
+    title: 'Understand My Idea',
+    subtitle: 'Core Problem, Solution & Opportunity',
+    description: 'Clarify the core value proposition, problem space, target customer, and venture goals.',
+    category: 'Strategic',
+    outputName: 'Foundational Idea Dossier & Problem-Solution Canvas'
+  },
+  {
+    id: 'validation',
+    stageNumber: '02',
+    title: 'Validate My Market',
     subtitle: 'Market Demand & Assumption Testing',
+    description: 'Test critical business assumptions, design customer discovery interviews, and quantify market demand.',
     category: 'Strategic',
     outputName: 'Validation Experiment Brief & Interview Script'
   },
   {
     id: 'customer',
-    stageNumber: '02',
-    title: 'Customer',
+    stageNumber: '03',
+    title: 'Define My Customer',
     subtitle: 'Ideal Customer Profile (ICP) & Pain Hierarchy',
+    description: 'Map the primary buyer persona, prioritized pain points, buying triggers, and anti-personas.',
     category: 'Strategic',
     outputName: 'Ideal Customer Dossier & Anti-Persona Guide'
   },
   {
     id: 'business_model',
-    stageNumber: '03',
-    title: 'Business Model',
+    stageNumber: '04',
+    title: 'Build My Business Model',
     subtitle: 'Lean Canvas, Revenue Engine & Moats',
+    description: 'Define your revenue architecture, cost structure, key partners, and defensible competitive moat.',
     category: 'Strategic',
     outputName: 'Lean Canvas & Unit Economics Blueprint'
   },
   {
     id: 'pricing',
-    stageNumber: '04',
-    title: 'Pricing',
+    stageNumber: '05',
+    title: 'Set My Pricing',
     subtitle: 'Value Metric, 3-Tier Packaging & Margins',
+    description: 'Structure tiered pricing packages, align unit economics, and formulate objection-handling pricing scripts.',
     category: 'Tactical',
     outputName: 'Tiered Pricing Table & Margin Calculator'
   },
   {
     id: 'brand',
-    stageNumber: '05',
-    title: 'Brand',
+    stageNumber: '06',
+    title: 'Build My Brand',
     subtitle: 'Positioning Statement, Tone & Identity',
+    description: 'Establish a distinctive market positioning statement, brand voice, visual guide, and 30-second elevator pitch.',
     category: 'Tactical',
     outputName: 'Brand Positioning Guide & Elevator Pitch'
   },
   {
+    id: 'website',
+    stageNumber: '07',
+    title: 'Create My Website Plan',
+    subtitle: 'Homepage Blueprint, Trust & Hero Copy',
+    description: 'Architect a high-converting landing page, hero copy, trust signals, feature breakdown, and primary call to action.',
+    category: 'Tactical',
+    outputName: 'Website Blueprint & High-Converting Hero Copy'
+  },
+  {
     id: 'marketing',
-    stageNumber: '06',
-    title: 'Marketing',
+    stageNumber: '08',
+    title: 'Create My Marketing Plan',
     subtitle: 'GTM Channels, Funnels & 30-Day Content Matrix',
+    description: 'Map prioritized acquisition channels, lead magnets, and a structured 30-day founder-led content calendar.',
     category: 'Tactical',
     outputName: 'Go-To-Market Playbook & Content Schedule'
   },
   {
     id: 'operations',
-    stageNumber: '07',
-    title: 'Operations',
-    subtitle: 'Tech Stack, Legal Readiness & Founder SOPs',
+    stageNumber: '09',
+    title: 'Set Up Operations',
+    subtitle: 'Tech Stack, Operating Processes & Compliance',
+    description: 'Select minimal viable tools, setup support pipelines, and define weekly founder operational rhythms.',
     category: 'Execution',
     outputName: 'Tech Stack Blueprint & Operational SOPs'
   },
   {
     id: 'launch',
-    stageNumber: '08',
-    title: 'Launch',
-    subtitle: '14-Day Countdown & Launch Day Playbook',
+    stageNumber: '10',
+    title: 'Launch My Business',
+    subtitle: 'Pre-Launch, Launch Week & Post-Launch Playbook',
+    description: 'Execute a structured 14-day countdown checklist, product hunt distribution assets, and founder announcements.',
     category: 'Execution',
     outputName: 'Launch Day War Room & Distribution Kit'
   },
   {
     id: 'customers',
-    stageNumber: '09',
-    title: 'Customers',
+    stageNumber: '11',
+    title: 'Get My First Customers',
     subtitle: 'First 10 & 100 Paying Customer Acquisition',
+    description: 'Deploy direct cold outreach scripts, LinkedIn sequences, objection playbooks, and referral loops.',
     category: 'Execution',
     outputName: 'Cold Outreach Sequences & Objection Playbook'
   },
   {
     id: 'growth',
-    stageNumber: '10',
-    title: 'Growth',
-    subtitle: 'Viral Loops, Retention & Pirate Metrics',
+    stageNumber: '12',
+    title: 'Grow My Business',
+    subtitle: 'Viral Loops, Retention & 30/90 Day Scaling',
+    description: 'Track pirate metrics (AARRR), optimize user retention cadences, and scale through referral loops.',
     category: 'Execution',
     outputName: 'Growth Flywheel & Retention Protocol'
   }
@@ -114,6 +144,36 @@ export function generateStageOutput(
   const ind = roadmap.industry || 'Technology';
 
   switch (stageId) {
+    case 'idea': {
+      const d = roadmap.stages.idea?.data || {
+        businessName: vName,
+        businessIdea: 'Venture concept and value hypothesis',
+        problem: 'Identified market inefficiency and friction',
+        solution: 'Automated, end-to-end venture system',
+        targetCustomer: 'Founders and operators',
+        businessType: 'B2B Software & Services',
+        currentStage: 'Idea / Pre-launch',
+        goal: 'Validate demand and launch within 30 days'
+      };
+      return `# Stage 01: Foundational Idea Dossier for ${vName}
+**Industry:** ${ind} | **Venture Type:** ${d.businessType} | **Current Stage:** ${d.currentStage}
+
+### 1. Venture Identity & Core Idea
+- **Business Name:** ${d.businessName}
+- **Core Concept:** ${d.businessIdea}
+- **Primary Founder Goal:** ${d.goal}
+
+### 2. Problem & Solution Formulation
+- **The Core Problem:** ${d.problem}
+- **The Proposed Solution:** ${d.solution}
+
+### 3. Target Customer Focus
+- **Primary Beneficiary:** ${d.targetCustomer}
+
+### 4. Next Step
+Proceed to Stage 02 (Validate My Market) to test the critical demand assumptions before committing resources.`;
+    }
+
     case 'validation': {
       const d = roadmap.stages.validation.data;
       return `# Stage 01: Market Validation Brief for ${vName}
@@ -230,6 +290,50 @@ ${d.discountStrategy}`;
 - **Secondary Accent:** ${v.secondaryColor}
 - **Typography Pairing:** ${v.fontPairing}
 - **Aesthetic Vibe:** ${v.aestheticVibe}`;
+    }
+
+    case 'website': {
+      const d = roadmap.stages.website?.data || {
+        homepage: 'High-converting SaaS landing page with strong social proof and zero-friction signup.',
+        about: `Mission, origin story, and the core founding philosophy behind ${vName}.`,
+        productServices: 'Detailed feature breakdowns, interactive product preview, and comparison tables.',
+        pricingSection: 'Tiered monthly/annual packaging with clear feature matrices and FAQ.',
+        faq: [
+          { question: `How fast can I get started with ${vName}?`, answer: 'Setup takes under 2 minutes with automated roadmap generation.' },
+          { question: 'Can I cancel anytime?', answer: 'Yes, no long-term contracts. Cancel with one click in your settings.' }
+        ],
+        contact: 'Direct founder inbox, community link, and interactive live demo support.',
+        trustElements: ['SSL 256-bit Encryption', '14-Day Money-Back Guarantee', 'Founder Direct Support', 'GDPR Compliant'],
+        primaryCTA: 'Start Free Trial',
+        suggestedHomepageCopy: {
+          heroHeadline: `The Intelligent Operating System for Building ${vName}`,
+          heroSubheadline: `Move from idea to launch and paying customers with step-by-step AI co-founder execution.`,
+          ctaButtonText: 'Start Building Today',
+          valuePillars: ['Validate Before Building', 'Automated Unit Economics', 'Step-by-Step Launch Playbook']
+        }
+      };
+      return `# Stage 07: High-Converting Website Plan for ${vName}
+
+### 1. High-Converting Hero Section Copy
+- **Headline:** "${d.suggestedHomepageCopy.heroHeadline}"
+- **Subheadline:** "${d.suggestedHomepageCopy.heroSubheadline}"
+- **Primary CTA:** [ ${d.suggestedHomepageCopy.ctaButtonText} ]
+
+### 2. Strategic Value Pillars
+${d.suggestedHomepageCopy.valuePillars.map((p, i) => `${i + 1}. **${p}**`).join('\n')}
+
+### 3. Website Blueprint & Architecture
+- **Homepage Structure:** ${d.homepage}
+- **Product & Services Page:** ${d.productServices}
+- **Pricing & Packaging Section:** ${d.pricingSection}
+- **About Story & Credibility:** ${d.about}
+- **Contact & Inquiries:** ${d.contact}
+
+### 4. Trust Signals & Risk Reversals
+${d.trustElements.map(t => `- ✓ ${t}`).join('\n')}
+
+### 5. Frequently Asked Questions (FAQ)
+${d.faq.map(f => `**Q: ${f.question}**\n*A:* ${f.answer}`).join('\n\n')}`;
     }
 
     case 'marketing': {
@@ -640,33 +744,69 @@ export function createInitialRoadmap(params: {
     ]
   };
 
+  const initialIdea: IdeaStageData = {
+    businessName: ventureName,
+    businessIdea: wizardData?.businessIdea || strategy?.inputs?.businessIdea || strategy?.inputs?.userInput || 'An innovative AI-powered business execution platform.',
+    problem: strategy?.executiveSummary?.problem || wizardData?.targetProblem || 'Early-stage founders struggle with execution clarity, fragmented spreadsheets, and slow validation.',
+    solution: strategy?.executiveSummary?.solution || 'A unified founder command center guiding entrepreneurs from initial idea through launch and growth.',
+    targetCustomer: targetCustomer,
+    businessType: wizardData?.businessType || 'B2B Software / Platform',
+    currentStage: wizardData?.stage || 'Idea / Pre-launch',
+    goal: 'Validate market demand, launch within 30 days, and acquire first 10 paying customers'
+  };
+
+  const initialWebsite: WebsiteStageData = {
+    homepage: `Conversion-optimized SaaS landing page highlighting ${ventureName}'s core value proposition and founder-first benefits.`,
+    about: `The mission and origin story of ${ventureName}, detailing why we are solving the startup execution gap in ${industry}.`,
+    productServices: `Interactive breakdown of the 12-stage execution roadmap, AI Co-Founder capabilities, and financial modeling tools.`,
+    pricingSection: `Transparent 3-tier pricing matrix with annual commitment savings and a 14-day risk-free money-back guarantee.`,
+    faq: [
+      { question: `How fast can I launch with ${ventureName}?`, answer: 'Our 14-day launch playbook and automated roadmaps enable you to go from idea to live launch in two weeks.' },
+      { question: 'Do I need technical skills?', answer: 'No coding is required. We provide copy, outreach scripts, pricing calculators, and operational SOPs.' },
+      { question: 'Can I export my plans?', answer: 'Yes! Export your entire roadmap, financial model, and pitch decks to PDF, CSV, and Markdown anytime.' }
+    ],
+    contact: `Direct founder support channel, scheduled live demos, and priority email inbox.`,
+    trustElements: ['256-Bit SSL Encryption', '14-Day Money-Back Guarantee', 'Direct Founder Support', 'GDPR & SOC2 Compliant'],
+    primaryCTA: 'Start Building My Business Free',
+    suggestedHomepageCopy: {
+      heroHeadline: `From Idea to First Customers — Without The Guesswork`,
+      heroSubheadline: `StratIQ is your AI Co-Founder. Turn your vision for ${ventureName} into an actionable 12-stage roadmap, validated unit economics, and customer acquisition machine.`,
+      ctaButtonText: 'Start Building Now — Free',
+      valuePillars: ['Validate Before Building', 'Automated Unit Economics', '14-Day Launch Playbook']
+    }
+  };
+
   const newRoadmap: BuildMyBusinessRoadmap = {
     id: `bmb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     userId,
     ventureName,
     industry,
-    stageSummary: `Comprehensive 10-stage execution plan for ${ventureName} in ${industry}.`,
+    stageSummary: `Comprehensive 12-stage execution plan for ${ventureName} in ${industry}.`,
     createdAt: Date.now(),
     updatedAt: Date.now(),
-    completedStages: ['validation'],
+    completedStages: ['idea'],
     activeStageId: 'validation',
     stages: {
-      validation: { status: 'completed', data: initialValidation },
-      customer: { status: 'in_progress', data: initialCustomer },
-      business_model: { status: 'not_started', data: initialBusinessModel },
-      pricing: { status: 'not_started', data: initialPricing },
-      brand: { status: 'not_started', data: initialBrand },
-      marketing: { status: 'not_started', data: initialMarketing },
-      operations: { status: 'not_started', data: initialOperations },
-      launch: { status: 'not_started', data: initialLaunch },
-      customers: { status: 'not_started', data: initialCustomers },
-      growth: { status: 'not_started', data: initialGrowth }
+      idea: { status: 'completed', data: initialIdea },
+      validation: { status: 'in_progress', data: initialValidation },
+      customer: { status: 'available', data: initialCustomer },
+      business_model: { status: 'available', data: initialBusinessModel },
+      pricing: { status: 'available', data: initialPricing },
+      brand: { status: 'available', data: initialBrand },
+      website: { status: 'available', data: initialWebsite },
+      marketing: { status: 'available', data: initialMarketing },
+      operations: { status: 'available', data: initialOperations },
+      launch: { status: 'available', data: initialLaunch },
+      customers: { status: 'available', data: initialCustomers },
+      growth: { status: 'available', data: initialGrowth }
     }
   };
 
   // Generate outputs for all stages initially
   BUILD_STAGES.forEach(s => {
-    newRoadmap.stages[s.id].generatedOutput = generateStageOutput(s.id, newRoadmap);
+    if (newRoadmap.stages[s.id]) {
+      newRoadmap.stages[s.id]!.generatedOutput = generateStageOutput(s.id, newRoadmap);
+    }
   });
 
   return newRoadmap;

@@ -1,6 +1,6 @@
 
-import React, { useState, useRef, ChangeEvent } from 'react';
-import { Upload, Sparkles, FileText, Image as ImageIcon, BrainCircuit, Search, Zap, Eye, ShieldAlert } from 'lucide-react';
+import React, { useState, useRef, useEffect, ChangeEvent } from 'react';
+import { Upload, Sparkles, FileText, Image as ImageIcon, BrainCircuit, Search, Zap, Eye, ShieldAlert, Mic, MicOff } from 'lucide-react';
 import { AnalysisMode } from '../types';
 
 interface InputPanelProps {
@@ -25,8 +25,71 @@ const analysisModes = [
 
 const InputPanel: React.FC<InputPanelProps> = ({ userInput, setUserInput, onGenerate, isLoading, setError, analysisMode, onModeChange, image, setImage, isVerified }) => {
   const [inputType, setInputType] = useState<'text' | 'file' | 'image'>('text');
+  const [isListening, setIsListening] = useState(false);
   const textFileRef = useRef<HTMLInputElement>(null);
   const imageFileRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+    };
+  }, []);
+
+  const toggleListening = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError('Web Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.');
+      return;
+    }
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onresult = (event: any) => {
+        let finalTranscripts = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscripts += (finalTranscripts ? ' ' : '') + event.results[i][0].transcript.trim();
+          }
+        }
+        if (finalTranscripts) {
+          setUserInput(prev => prev ? `${prev} ${finalTranscripts}` : finalTranscripts);
+        }
+      };
+      recognition.onerror = (e: any) => {
+        if (e.error === 'not-allowed') {
+          setError('Microphone access denied. Please enable microphone permissions in your browser.');
+        }
+        setIsListening(false);
+      };
+      recognition.onend = () => setIsListening(false);
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setError('Failed to start speech recognition.');
+      setIsListening(false);
+    }
+  };
 
   const handleTextFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -97,13 +160,29 @@ const InputPanel: React.FC<InputPanelProps> = ({ userInput, setUserInput, onGene
                )}
             </div>
         ) : (
-             <textarea
-                className="w-full h-48 p-4 bg-gray-900 border-2 border-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors duration-300 placeholder-gray-500"
-                placeholder="Describe your startup idea, your target market, and what makes you unique..."
-                value={userInput}
-                onChange={(e) => setUserInput(e.target.value)}
-                disabled={isLoading}
-             />
+          <div className="relative">
+            <textarea
+              className={`w-full h-48 p-4 pr-12 bg-gray-900 border-2 rounded-lg focus:ring-2 transition-colors duration-300 placeholder-gray-500 ${
+                isListening ? 'border-rose-500 ring-2 ring-rose-500/30' : 'border-gray-700 focus:ring-indigo-500 focus:border-indigo-500'
+              }`}
+              placeholder="Describe your startup idea, your target market, and what makes you unique... (or click the microphone to dictate verbally)"
+              value={userInput}
+              onChange={(e) => setUserInput(e.target.value)}
+              disabled={isLoading}
+            />
+            <button
+              type="button"
+              onClick={toggleListening}
+              className={`absolute right-3 bottom-3 p-2 rounded-lg transition-all cursor-pointer ${
+                isListening
+                  ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/50 animate-pulse scale-105'
+                  : 'bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700'
+              }`}
+              title={isListening ? 'Stop verbal dictation' : 'Dictate your startup idea verbally (Web Speech API)'}
+            >
+              {isListening ? <MicOff className="w-4 h-4 text-white" /> : <Mic className="w-4 h-4 text-indigo-400" />}
+            </button>
+          </div>
         )}
         <textarea
           className="w-full mt-2 p-2 text-sm bg-gray-900 border-2 border-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors duration-300 placeholder-gray-500"

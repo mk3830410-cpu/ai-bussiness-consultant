@@ -798,7 +798,7 @@ interface DeepDiveProps {
   logoImageUrl: string | null;
   isLogoLoading: boolean;
   isPrintable?: boolean;
-  context?: any;
+  context?: Record<string, unknown>;
   wizardData?: WizardData | null;
   isPaidActive?: boolean;
   onUpgradePro?: () => void;

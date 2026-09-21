@@ -10,7 +10,7 @@ import {
   Lock,
   Zap 
 } from 'lucide-react';
-import { ChatMessage, SavedStrategy, AnalysisResult, UserSubscription } from '../types';
+import { ChatMessage, SavedStrategy, AnalysisResult, UserSubscription, BuildMyBusinessRoadmap, LaunchTask, BusinessMemory } from '../types';
 import { askBusinessAdvisor } from '../services/geminiService';
 import { auth } from '../services/authService';
 import { 
@@ -30,6 +30,10 @@ interface BusinessAdvisorChatProps {
   subscription?: UserSubscription | null;
   usage?: UserUsage | null;
   onUpgradePro?: () => void;
+  initialPrompt?: string;
+  roadmap?: BuildMyBusinessRoadmap | null;
+  launchTasks?: LaunchTask[];
+  businessMemory?: BusinessMemory | null;
 }
 
 export const BusinessAdvisorChat: React.FC<BusinessAdvisorChatProps> = ({
@@ -41,6 +45,10 @@ export const BusinessAdvisorChat: React.FC<BusinessAdvisorChatProps> = ({
   subscription,
   usage,
   onUpgradePro,
+  initialPrompt,
+  roadmap,
+  launchTasks,
+  businessMemory
 }) => {
   const isPaidActive = isFounderProActive(subscription) || isTeamScaleActive(subscription);
   const advisorMessagesCount = usage?.advisorMessagesCount || 0;
@@ -75,10 +83,16 @@ Select a quick topic below or type your strategic question:`,
   };
 
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(initialPrompt || '');
   const [isTyping, setIsTyping] = useState(false);
   const [isSyncingWithFirestore, setIsSyncingWithFirestore] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (initialPrompt) {
+      setInput(initialPrompt);
+    }
+  }, [initialPrompt]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

@@ -1,56 +1,67 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, Mail, ExternalLink } from 'lucide-react';
+import { ChevronDown, HelpCircle, Mail, ExternalLink, Sparkles, ShieldCheck, Zap } from 'lucide-react';
 import { SUPPORT_EMAIL, createSupportMailto } from '../supportConfig';
 
-interface FAQItem {
+export interface FAQItem {
   question: string;
   answer: React.ReactNode;
 }
 
 export const FAQ_ITEMS: FAQItem[] = [
   {
-    question: "How do I create a StratIQ account?",
-    answer: "Click 'Get Started' or 'Log In' in the top navigation, select the 'Sign Up' tab, and provide your name, work email, and a secure password. You can also sign in instantly using your Google account. We'll send a quick email verification to keep your workspace safe."
+    question: "What is StratIQ?",
+    answer: "StratIQ is your AI Co-Founder for building a business. From idea to launch, StratIQ helps founders understand, build, launch, sell, and grow their ventures through real market intelligence, step-by-step startup architecture, and persistent venture memory."
   },
   {
-    question: "How does StratIQ analyze my business idea?",
-    answer: "Simply enter your startup concept or step through our Analysis Wizard. StratIQ's AI strategy engine evaluates your value proposition, customer personas, market sizing, competitive dynamics, SWOT matrix, and 3-year financial forecasts."
+    question: "How do I start building my business?",
+    answer: "Begin with our 5-step interactive onboarding or click 'Build My Business' in the navigation. StratIQ guides you sequentially through Strategy, Validation, MVP Architecture, Customer Personas, Brand Positioning, Website Planning, Marketing Engine, Sales CRM, and Legal Documents."
+  },
+  {
+    question: "How does Business Analysis work?",
+    answer: "Our AI Strategy Engine analyzes your venture idea across market dynamics, customer pains, competitive moats, unit economics, SWOT vectors, and 3-year financial forecasts. You can input an idea directly or follow our guided Wizard for structured evaluation."
+  },
+  {
+    question: "How does the AI Co-Founder use my business context?",
+    answer: "StratIQ maintains a persistent Business Memory across your session and Firestore account. When you define your customer personas, brand voice, or MVP scope, your AI Advisor automatically grounds all subsequent answers, marketing copy, and launch tasks in that exact context."
   },
   {
     question: "How do I upgrade to Founder Pro?",
-    answer: "Navigate to the 'Pricing' tab or click any Founder Pro prompt across the app, select 'Get Pro' ($29/month), and complete the secure checkout powered by Razorpay. Once verified, your account unlocks unlimited deep-dive analyses, financial models, and PDF exports instantly."
+    answer: "Navigate to the 'Pricing' tab or click 'Get Pro' ($29/month) on any feature banner. You will be guided through a secure Razorpay checkout. Once the payment signature is verified by our backend, your account is immediately entitled to unlimited analyses and deep-dive planning."
   },
   {
-    question: "What happens if my Razorpay payment fails?",
+    question: "When does Pro access become active?",
+    answer: "Pro access activates the moment your payment is verified by our backend server and recorded in your Firestore account. We never grant Pro based on client flags or URL query parameters; real server entitlement verification guarantees immediate and tamper-proof access."
+  },
+  {
+    question: "What happens if my payment fails?",
     answer: (
       <span>
-        If a payment attempt is interrupted or declined by your bank, your card is not charged, or any temporary authorizations are automatically refunded. Your account remains safely on the Starter plan. You can retry with an alternate card or UPI, or reach out to our team at{' '}
+        If a payment attempt is declined or interrupted, your card is not charged, and temporary authorizations are refunded. Your workspace remains safely on the Starter tier. You can retry with an alternative card or contact support at{' '}
         <a 
           href={createSupportMailto('payment')}
           className="text-indigo-400 hover:text-indigo-300 font-semibold underline underline-offset-2"
         >
           {SUPPORT_EMAIL}
-        </a>{' '}
-        for help.
+        </a>.
       </span>
     )
   },
   {
-    question: "How do I know whether my Pro subscription is active?",
-    answer: "Your subscription status is always displayed in real-time on your Command Center dashboard and in Account Settings. As soon as your Razorpay payment verifies, your badge immediately updates to 'Active (Founder Pro)' with all Pro features unlocked."
+    question: "How can I export my strategy?",
+    answer: "You can download a complete PDF report directly from any strategy results view, or navigate to Settings → Data & Privacy to download a complete, structured JSON export of your startup records, customer discoveries, and execution plans."
   },
   {
-    question: "How can I contact support?",
+    question: "How do I contact support?",
     answer: (
       <span>
-        Email us at{' '}
+        You can email our dedicated team directly at{' '}
         <a 
           href={createSupportMailto('general')}
           className="text-indigo-400 hover:text-indigo-300 font-semibold underline underline-offset-2"
         >
           {SUPPORT_EMAIL}
-        </a>
-        . We're here to help with your StratIQ account, subscriptions, payments, business strategies, and product feedback.
+        </a>{' '}
+        or click 'Report a Problem' in the footer. We typically reply within 24 hours.
       </span>
     )
   }
@@ -67,54 +78,54 @@ export const FAQSection: React.FC<FAQSectionProps> = ({
   className = "",
   showTitle = true 
 }) => {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const toggleItem = (index: number) => {
     setOpenIndex(prev => prev === index ? null : index);
   };
 
   return (
-    <section id={id} className={`py-16 relative ${className}`}>
+    <section id={id} className={`py-12 relative ${className}`}>
       <div className="container mx-auto px-4 max-w-4xl">
         {showTitle && (
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 rounded-full px-3.5 py-1.5 mb-4 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-              <HelpCircle className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Got Questions?</span>
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/20 rounded-full px-3.5 py-1.5 mb-3 text-xs font-semibold text-indigo-400">
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Founder Help & Knowledge Base</span>
             </div>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
               Frequently Asked Questions
             </h2>
-            <p className="mt-3 text-slate-600 dark:text-slate-400 text-sm md:text-base max-w-xl mx-auto">
-              Everything you need to know about StratIQ, Founder Pro subscriptions, and our AI strategy engine.
+            <p className="mt-2 text-slate-400 text-xs md:text-sm max-w-xl mx-auto">
+              Everything you need to know about StratIQ, Founder Pro entitlements, and building your business.
             </p>
           </div>
         )}
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {FAQ_ITEMS.map((item, index) => {
             const isOpen = openIndex === index;
             return (
               <div
                 key={index}
-                className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden transition-all duration-200 hover:border-indigo-400 dark:hover:border-slate-700 shadow-sm dark:shadow-none"
+                className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden transition-all duration-200 hover:border-slate-700 shadow-sm"
               >
                 <button
                   onClick={() => toggleItem(index)}
-                  className="w-full text-left px-6 py-5 flex items-center justify-between gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 group"
+                  className="w-full text-left px-5 py-4 flex items-center justify-between gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 group"
                   aria-expanded={isOpen}
                   id={`faq-toggle-${index}`}
                 >
-                  <span className="font-semibold text-slate-900 dark:text-white text-base md:text-lg group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+                  <span className="font-semibold text-slate-100 text-sm md:text-base group-hover:text-indigo-300 transition-colors">
                     {item.question}
                   </span>
-                  <div className={`p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 shrink-0 transition-all duration-200 ${isOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40' : 'group-hover:bg-slate-200 dark:group-hover:bg-slate-800'}`}>
+                  <div className={`p-1.5 rounded-lg bg-slate-800 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-indigo-400 bg-indigo-950/40' : ''}`}>
                     <ChevronDown className="w-4 h-4" />
                   </div>
                 </button>
 
                 {isOpen && (
-                  <div className="px-6 pb-6 pt-1 text-slate-600 dark:text-slate-300 text-sm leading-relaxed border-t border-slate-100 dark:border-slate-800/50">
+                  <div className="px-5 pb-5 pt-1 text-slate-300 text-xs sm:text-sm leading-relaxed border-t border-slate-800/50">
                     {item.answer}
                   </div>
                 )}
@@ -122,25 +133,7 @@ export const FAQSection: React.FC<FAQSectionProps> = ({
             );
           })}
         </div>
-
-        {/* Small contact prompt below FAQ */}
-        <div className="mt-10 p-5 rounded-2xl bg-gradient-to-r from-slate-50 via-indigo-50/40 to-slate-50 dark:from-slate-900 dark:via-indigo-950/30 dark:to-slate-900 border border-indigo-100 dark:border-indigo-500/20 text-center flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-left">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white">Still have questions?</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">We're here to help with your account, billing, and business plans.</p>
-          </div>
-          <a
-            href={createSupportMailto('general')}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition flex items-center gap-2 shadow-md shadow-indigo-600/20 shrink-0 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            aria-label="Email StratIQ Support"
-          >
-            <Mail className="w-3.5 h-3.5 text-white" />
-            <span className="text-white">Email Support</span>
-          </a>
-        </div>
       </div>
     </section>
   );
 };
-
-export default FAQSection;

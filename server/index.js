@@ -877,6 +877,361 @@ app.post('/api/entitlements/verify', async (req, res, next) => {
 });
 
 // ============================================================
+// CANCEL SUBSCRIPTION (USER-SCOPED)
+// ============================================================
+app.post('/api/subscription/cancel', async (req, res, next) => {
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    const uid = decodedToken.uid;
+    console.log(`[StratIQ Backend] POST /api/subscription/cancel for UID: ${uid}`);
+
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore is not initialized.' });
+    }
+
+    const userDocRef = db.collection('users').doc(uid);
+    const userDoc = await userDocRef.get();
+    const userData = userDoc.exists ? userDoc.data() : null;
+    const currentSub = userData?.subscription;
+
+    if (!currentSub || currentSub.status !== 'active') {
+      return res.status(400).json({
+        success: false,
+        message: 'No active subscription found to cancel.'
+      });
+    }
+
+    // If Razorpay subscription exists, attempt cancellation in Razorpay
+    if (razorpay && currentSub.razorpaySubscriptionId) {
+      try {
+        await razorpay.subscriptions.cancel(currentSub.razorpaySubscriptionId, false); // false = cancel at cycle end
+        console.log(`[StratIQ Backend] Cancelled Razorpay sub ${currentSub.razorpaySubscriptionId} for UID: ${uid}`);
+      } catch (rpErr) {
+        console.warn(`[StratIQ Backend] Razorpay cancellation notice:`, rpErr.message);
+      }
+    }
+
+    // Update Firestore to 'cancelled' state
+    await userDocRef.set({
+      subscription: {
+        ...currentSub,
+        status: 'cancelled',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      },
+      subscriptionPlan: 'starter'
+    }, { merge: true });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Subscription cancelled. You will retain access until the end of your current billing period.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
+// ACCOUNT DELETION (PRIVILEGED USER CLEANUP)
+// ============================================================
+app.delete('/api/account/me', async (req, res, next) => {
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    const uid = decodedToken.uid;
+    console.log(`[StratIQ Backend] DELETE /api/account/me for UID: ${uid}`);
+
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore is not initialized.' });
+    }
+
+    // Known user-scoped subcollections to remove
+    const subcollections = [
+      'strategies',
+      'ideas',
+      'chats',
+      'tasks',
+      'decisions',
+      'businessMemory',
+      'milestones',
+      'mvp',
+      'productSpecs',
+      'customerDiscovery',
+      'personas',
+      'offers',
+      'brands',
+      'websites',
+      'marketingPlans',
+      'salesPlans',
+      'documents',
+      'feedback',
+      'usage',
+      'buildRoadmaps',
+      'settings'
+    ];
+
+    // Delete subcollections in parallel batches
+    for (const subcol of subcollections) {
+      try {
+        const snap = await db.collection('users').doc(uid).collection(subcol).get();
+        if (!snap.empty) {
+          const batch = db.batch();
+          snap.docs.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
+      } catch (subErr) {
+        console.warn(`[StratIQ Backend] Cleanup notice for subcollection ${subcol}:`, subErr.message);
+      }
+    }
+
+    // Delete root user document
+    await db.collection('users').doc(uid).delete();
+
+    // Delete user from Firebase Auth
+    if (auth) {
+      try {
+        await auth.deleteUser(uid);
+      } catch (authErr) {
+        console.warn(`[StratIQ Backend] Auth deletion notice for UID ${uid}:`, authErr.message);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Your account and associated application data have been permanently removed.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
+// USER FEEDBACK (AUTHENTICATED)
+// ============================================================
+app.post('/api/feedback', async (req, res, next) => {
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    const uid = decodedToken.uid;
+    const { rating, category, comment, businessName } = req.body || {};
+
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore is not initialized.' });
+    }
+
+    const feedbackPayload = {
+      userId: uid,
+      userEmail: decodedToken.email || '',
+      displayName: decodedToken.name || '',
+      rating: Number(rating) || 5,
+      category: category || 'Other',
+      comment: String(comment || '').trim(),
+      businessName: String(businessName || '').trim(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+
+    // Store in global feedback collection for administrator review
+    await db.collection('feedback').add(feedbackPayload);
+
+    // Also mirror to user subcollection
+    await db.collection('users').doc(uid).collection('feedback').add(feedbackPayload);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Thanks for helping us improve StratIQ.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
+// ADMIN AUTHORIZATION & MANAGEMENT ENDPOINTS
+// ============================================================
+
+function isAuthorizedAdmin(decodedToken) {
+  if (!decodedToken) return false;
+
+  const adminUids = (process.env.ADMIN_UIDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const adminEmails = (process.env.ADMIN_EMAILS || 'mk3830410@gmail.com,stratiq.support@gmail.com')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (adminUids.length > 0 && adminUids.includes(decodedToken.uid)) {
+    return true;
+  }
+
+  if (decodedToken.email && adminEmails.includes(decodedToken.email.toLowerCase())) {
+    return true;
+  }
+
+  // Check custom claims if configured
+  if (decodedToken.admin === true || decodedToken.role === 'admin') {
+    return true;
+  }
+
+  return false;
+}
+
+// Middleware: Require Admin
+async function requireAdmin(req, res, next) {
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    if (!isAuthorizedAdmin(decodedToken)) {
+      return res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN_ADMIN',
+        message: 'Access Denied: Administrator clearance required.'
+      });
+    }
+    req.adminUser = decodedToken;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/admin/check-access
+ * Verifies if calling user has admin privileges
+ */
+app.get('/api/admin/check-access', requireAdmin, (req, res) => {
+  res.status(200).json({
+    success: true,
+    isAdmin: true,
+    uid: req.adminUser.uid,
+    email: req.adminUser.email
+  });
+});
+
+/**
+ * GET /api/admin/overview
+ * Product-level KPIs and summary stats for product owner
+ */
+app.get('/api/admin/overview', requireAdmin, async (req, res, next) => {
+  try {
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore not initialized.' });
+    }
+
+    const usersSnap = await db.collection('users').get();
+    const totalUsers = usersSnap.size;
+
+    let proUsersCount = 0;
+    let teamUsersCount = 0;
+    let activeSubscriptions = 0;
+    let cancelledSubscriptions = 0;
+
+    usersSnap.docs.forEach((doc) => {
+      const data = doc.data();
+      const plan = data?.subscription?.plan || data?.subscriptionPlan;
+      const status = data?.subscription?.status;
+
+      if (plan === 'pro') proUsersCount++;
+      if (plan === 'enterprise') teamUsersCount++;
+      if (status === 'active') activeSubscriptions++;
+      if (status === 'cancelled') cancelledSubscriptions++;
+    });
+
+    // Feedback count
+    let totalFeedback = 0;
+    try {
+      const feedbackSnap = await db.collection('feedback').get();
+      totalFeedback = feedbackSnap.size;
+    } catch {}
+
+    return res.status(200).json({
+      success: true,
+      stats: {
+        totalUsers,
+        proUsersCount,
+        teamUsersCount,
+        activeSubscriptions,
+        cancelledSubscriptions,
+        totalFeedback,
+        systemStatus: 'healthy',
+        razorpayConfigured: !!razorpay,
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/admin/users
+ * Returns safe account-level user directory for product owner
+ */
+app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
+  try {
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore not initialized.' });
+    }
+
+    const usersSnap = await db.collection('users').limit(100).get();
+    const users = usersSnap.docs.map((doc) => {
+      const data = doc.data();
+      const sub = data?.subscription || {};
+      return {
+        uid: doc.id,
+        email: data.email || null,
+        displayName: data.displayName || 'Founder',
+        role: data.role || 'Founder',
+        plan: sub.plan || data.subscriptionPlan || 'starter',
+        status: sub.status || (data.subscriptionPlan === 'pro' ? 'active' : 'inactive'),
+        createdAt: data.createdAt ? (data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : data.createdAt) : null,
+        lastLoginAt: data.lastLoginAt ? (data.lastLoginAt?.toDate ? data.lastLoginAt.toDate().toISOString() : data.lastLoginAt) : null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      users
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/admin/feedback
+ * Returns list of customer feedback and suggestions
+ */
+app.get('/api/admin/feedback', requireAdmin, async (req, res, next) => {
+  try {
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Firestore not initialized.' });
+    }
+
+    const feedbackSnap = await db.collection('feedback').orderBy('createdAt', 'desc').limit(50).get();
+    const feedbackList = feedbackSnap.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        userId: data.userId,
+        userEmail: data.userEmail,
+        displayName: data.displayName,
+        rating: data.rating,
+        category: data.category,
+        comment: data.comment,
+        businessName: data.businessName,
+        createdAt: data.createdAt ? (data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : data.createdAt) : null
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      feedback: feedbackList
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
 // ERROR HANDLING
 // ============================================================
 app.use((err, req, res, next) => {

@@ -58,6 +58,46 @@
             "createdAt": { "type": "number" },
             "updatedAt": { "type": "number" }
           }
+        },
+        "tasks": {
+          "fields": {
+            "title": { "type": "string" },
+            "category": { "type": "string" },
+            "status": { "type": "string" },
+            "priority": { "type": "string" },
+            "dueDate": { "type": "string" },
+            "createdAt": { "type": "number" },
+            "updatedAt": { "type": "number" }
+          }
+        },
+        "decisions": {
+          "fields": {
+            "decision": { "type": "string" },
+            "reason": { "type": "string" },
+            "date": { "type": "string" },
+            "status": { "type": "string" },
+            "notes": { "type": "string" },
+            "createdAt": { "type": "number" }
+          }
+        },
+        "businessMemory": {
+          "fields": {
+            "businessName": { "type": "string" },
+            "businessIdea": { "type": "string" },
+            "targetCustomer": { "type": "string" },
+            "stage": { "type": "string" },
+            "goal": { "type": "string" },
+            "updatedAt": { "type": "number" }
+          }
+        },
+        "launchPlan": {
+          "fields": {
+            "ventureName": { "type": "string" },
+            "tasks": { "type": "array" },
+            "completedCount": { "type": "number" },
+            "totalCount": { "type": "number" },
+            "updatedAt": { "type": "number" }
+          }
         }
       }
     },

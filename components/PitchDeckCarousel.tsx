@@ -51,7 +51,7 @@ interface EnrichedSlide {
   subtitle?: string;
   points: string[];
   speakerNotes: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string; size?: number | string }>;
   accentColor: string;
   bgGradient: string;
   badge: string;

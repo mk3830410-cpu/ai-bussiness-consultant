@@ -156,7 +156,31 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [interimTranscript, setInterimTranscript] = useState<string>('');
   const [speechLang, setSpeechLang] = useState<string>('en-US');
+  const [dictationMode, setDictationMode] = useState<'append' | 'replace'>('append');
   const recognitionRef = useRef<any>(null);
+  const isListeningRef = useRef<boolean>(false);
+  isListeningRef.current = isListening;
+
+  // Format spoken punctuation and capitalize sentence starts
+  const formatSpokenText = (text: string): string => {
+    if (!text) return '';
+    let formatted = text
+      .replace(/\s+period/gi, '.')
+      .replace(/\s+full stop/gi, '.')
+      .replace(/\s+comma/gi, ',')
+      .replace(/\s+question mark/gi, '?')
+      .replace(/\s+exclamation point/gi, '!')
+      .replace(/\s+exclamation mark/gi, '!')
+      .replace(/\s+new line/gi, '\n')
+      .replace(/\s+next line/gi, '\n')
+      .replace(/\s+new paragraph/gi, '\n\n')
+      .replace(/\s+colon/gi, ':')
+      .replace(/\s+semicolon/gi, ';');
+
+    // Capitalize character following start of string, newlines, or sentence terminators
+    formatted = formatted.replace(/(^|[.!?]\s+|\n+)([a-z])/g, (_, p1, p2) => p1 + p2.toUpperCase());
+    return formatted;
+  };
 
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -164,6 +188,7 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
       setSpeechSupported(true);
     }
     return () => {
+      isListeningRef.current = false;
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -175,11 +200,12 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
   const toggleListening = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setSpeechError('Speech recognition is not supported in this browser. Please use Google Chrome, Microsoft Edge, or Safari.');
+      setSpeechError('Web Speech recognition is not supported in this browser. Please use Google Chrome, Microsoft Edge, or Safari for voice dictation.');
       return;
     }
 
     if (isListening) {
+      isListeningRef.current = false;
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -200,6 +226,7 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
 
       recognition.onstart = () => {
         setIsListening(true);
+        isListeningRef.current = true;
       };
 
       recognition.onresult = (event: any) => {
@@ -224,9 +251,17 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
 
         if (finalTranscripts) {
           setInterimTranscript('');
-          // Update userInput state directly
+          const cleanedText = formatSpokenText(finalTranscripts);
+          
           setUserInput((prev) => {
-            const updated = prev ? `${prev} ${finalTranscripts}` : finalTranscripts;
+            let updated: string;
+            if (dictationMode === 'replace' && !prev) {
+              updated = cleanedText;
+            } else if (dictationMode === 'replace') {
+              updated = cleanedText;
+            } else {
+              updated = prev ? `${prev} ${cleanedText}` : cleanedText;
+            }
             setFormData((f) => ({ ...f, businessIdea: updated }));
             return updated;
           });
@@ -234,18 +269,33 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
       };
 
       recognition.onerror = (event: any) => {
-        console.warn('Speech recognition error:', event.error);
+        console.warn('Speech recognition event:', event.error);
         if (event.error === 'not-allowed') {
-          setSpeechError('Microphone permission denied. Please allow microphone access in your browser address bar.');
-        } else if (event.error !== 'no-speech') {
-          setSpeechError(`Speech error: ${event.error}`);
+          setSpeechError('Microphone permission denied. Please allow microphone access in your browser address bar to dictate your idea.');
+          setIsListening(false);
+          isListeningRef.current = false;
+        } else if (event.error === 'no-speech') {
+          // Non-fatal, keep listening
+        } else {
+          setSpeechError(`Speech status: ${event.error}. Speak clearly into your microphone.`);
+          setIsListening(false);
+          isListeningRef.current = false;
         }
-        setIsListening(false);
         setInterimTranscript('');
       };
 
       recognition.onend = () => {
+        // Auto-restart if user did not explicitly stop (prevents premature pauses in Chrome)
+        if (isListeningRef.current) {
+          try {
+            recognition.start();
+            return;
+          } catch {
+            // Restart failed, gracefully exit listening state
+          }
+        }
         setIsListening(false);
+        isListeningRef.current = false;
         setInterimTranscript('');
       };
 
@@ -253,8 +303,9 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
       recognition.start();
     } catch (err: any) {
       console.error('Failed to initialize speech recognition:', err);
-      setSpeechError('Could not access microphone.');
+      setSpeechError('Could not initialize microphone. Please check your browser audio settings.');
       setIsListening(false);
+      isListeningRef.current = false;
       setInterimTranscript('');
     }
   };
@@ -453,14 +504,18 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
                 <select
                   value={speechLang}
                   onChange={(e) => setSpeechLang(e.target.value)}
-                  className="bg-gray-800 text-[11px] text-gray-300 border border-gray-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  title="Dictation Language"
+                  className="bg-gray-800 text-[11px] text-gray-300 border border-gray-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                  title="Select dictation speech language"
                 >
                   <option value="en-US">English (US)</option>
                   <option value="en-GB">English (UK)</option>
-                  <option value="es-ES">Spanish</option>
-                  <option value="fr-FR">French</option>
-                  <option value="de-DE">German</option>
+                  <option value="en-IN">English (India)</option>
+                  <option value="es-ES">Español</option>
+                  <option value="fr-FR">Français</option>
+                  <option value="de-DE">Deutsch</option>
+                  <option value="pt-BR">Português</option>
+                  <option value="hi-IN">हिन्दी (Hindi)</option>
+                  <option value="ja-JP">日本語 (Japanese)</option>
                 </select>
 
                 <button
@@ -473,7 +528,7 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
                       ? 'bg-rose-500/20 text-rose-300 border border-rose-500/50 animate-pulse shadow-sm shadow-rose-900/40'
                       : 'bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 hover:text-white border border-indigo-500/30'
                   }`}
-                  title={isListening ? 'Click to stop listening' : 'Dictate your startup idea using your microphone'}
+                  title={isListening ? 'Click to stop listening' : 'Dictate your startup idea using your microphone (Web Speech API)'}
                 >
                   {isListening ? (
                     <>
@@ -496,27 +551,66 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
             </div>
 
             {isListening && (
-              <div className="p-3 bg-rose-950/30 border border-rose-500/40 rounded-xl mb-2.5 animate-fadeIn space-y-1.5">
-                <div className="flex items-center justify-between">
+              <div className="p-3 bg-rose-950/40 border border-rose-500/50 rounded-xl mb-2.5 animate-fadeIn space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                    <p className="text-xs text-rose-200 font-bold">
-                      Microphone active — speak clearly to dictate your concept
+                    <p className="text-xs text-rose-200 font-bold flex items-center gap-1.5">
+                      <span>Microphone active — speak clearly to dictate your concept</span>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={toggleListening}
-                    className="text-[11px] font-semibold text-rose-300 hover:text-white underline cursor-pointer"
-                  >
-                    Done Speaking
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {/* Dictation Mode Toggle: Append vs Replace */}
+                    <div className="flex items-center bg-gray-900 rounded-lg p-0.5 border border-gray-700 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setDictationMode('append')}
+                        className={`px-2 py-0.5 rounded ${dictationMode === 'append' ? 'bg-indigo-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}
+                      >
+                        Append
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDictationMode('replace')}
+                        className={`px-2 py-0.5 rounded ${dictationMode === 'replace' ? 'bg-indigo-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}
+                      >
+                        Replace
+                      </button>
+                    </div>
+
+                    {userInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserInput('');
+                          setFormData((f) => ({ ...f, businessIdea: '' }));
+                        }}
+                        className="text-[11px] text-gray-400 hover:text-rose-300 transition-colors"
+                      >
+                        Clear
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={toggleListening}
+                      className="text-[11px] font-semibold text-rose-300 hover:text-white underline cursor-pointer"
+                    >
+                      Done Speaking
+                    </button>
+                  </div>
                 </div>
+
                 {interimTranscript && (
-                  <p className="text-xs text-rose-100 italic bg-rose-900/30 border border-rose-500/30 rounded-lg p-2 font-mono">
+                  <p className="text-xs text-rose-100 italic bg-rose-900/40 border border-rose-500/30 rounded-lg p-2 font-mono">
                     "{interimTranscript}"
                   </p>
                 )}
+
+                <div className="flex items-center justify-between text-[11px] text-rose-300/80 pt-1 border-t border-rose-900/50">
+                  <span>Say "period", "comma", or "new line" to insert automatic punctuation.</span>
+                  <span className="font-mono text-[10px] bg-rose-950/80 px-1.5 py-0.5 rounded border border-rose-800/60">Web Speech API</span>
+                </div>
               </div>
             )}
 
@@ -533,21 +627,49 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
               </div>
             )}
 
-            <textarea
-              id="wizard-business-idea-input"
-              rows={4}
-              value={userInput}
-              onChange={(e) => {
-                const val = e.target.value;
-                setUserInput(val);
-                setFormData((prev) => ({ ...prev, businessIdea: val }));
-              }}
-              placeholder="Describe what your startup does, what problem it solves, what makes it unique, and how it delivers value to users..."
-              className="w-full bg-gray-900 border border-gray-700 rounded-xl p-4 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
-            />
+            {/* Input Textarea with Floating Inline Microphone Toggle */}
+            <div className="relative">
+              <textarea
+                id="wizard-business-idea-input"
+                rows={4}
+                value={userInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setUserInput(val);
+                  setFormData((prev) => ({ ...prev, businessIdea: val }));
+                }}
+                placeholder="Describe what your startup does, what problem it solves, what makes it unique, and how it delivers value to users... (Or click the microphone to dictate verbally)"
+                className={`w-full bg-gray-900 border rounded-xl p-4 pr-12 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 leading-relaxed transition-all ${
+                  isListening ? 'border-rose-500 ring-2 ring-rose-500/30' : 'border-gray-700 focus:ring-indigo-500'
+                }`}
+              />
+
+              {/* Floating Inline Mic Button */}
+              <button
+                type="button"
+                id="wizard-inline-mic-btn"
+                onClick={toggleListening}
+                className={`absolute right-3 bottom-3 p-2 rounded-lg transition-all cursor-pointer ${
+                  isListening
+                    ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/60 animate-pulse scale-105'
+                    : 'bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700'
+                }`}
+                title={isListening ? 'Stop verbal dictation' : 'Click to dictate your startup idea verbally (Web Speech API)'}
+              >
+                {isListening ? (
+                  <MicOff className="w-4 h-4 text-white" />
+                ) : (
+                  <Mic className="w-4 h-4 text-indigo-400" />
+                )}
+              </button>
+            </div>
+
             <div className="flex items-center justify-between text-xs text-gray-400 mt-1">
               <span>Be as specific as possible for more accurate market and financial models.</span>
-              <span>{userInput.length} characters</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-gray-500">Dictation ready</span>
+                <span>{userInput.length} characters</span>
+              </div>
             </div>
           </div>
 

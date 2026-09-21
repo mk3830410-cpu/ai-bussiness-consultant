@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { 
   AnalysisResult, 
   AnalysisMode, 
@@ -8,7 +8,8 @@ import {
   ConceptHistoryItem,
   SavedStrategy,
   BusinessIdeaItem,
-  WizardData
+  WizardData,
+  BusinessMemory
 } from './types';
 import { generateStrategy, generateLogoImage } from './services/geminiService';
 import InputPanel from './components/InputPanel';
@@ -29,6 +30,7 @@ import { ToastProvider, useToast } from './components/Toast';
 import { ThemeProvider } from './services/ThemeContext';
 import { FeedbackModal } from './components/FeedbackModal';
 import { SupportPage } from './components/SupportPage';
+import { AdminDashboardView } from './components/AdminDashboardView';
 import { SUPPORT_EMAIL, createSupportMailto } from './supportConfig';
 import { ConceptHistory } from './components/ConceptHistory';
 import { DashboardOverview } from './components/DashboardOverview';
@@ -37,6 +39,21 @@ import { AnalysisWizard } from './components/AnalysisWizard';
 import { SavedStrategiesView } from './components/SavedStrategiesView';
 import { BusinessIdeasVault } from './components/BusinessIdeasVault';
 import { BusinessAdvisorChat } from './components/BusinessAdvisorChat';
+import { MvpBuilderView } from './components/MvpBuilderView';
+import { PrdGeneratorView } from './components/PrdGeneratorView';
+import { CustomerDiscoveryView } from './components/CustomerDiscoveryView';
+import { CustomerPersonaView } from './components/CustomerPersonaView';
+import { OfferBuilderView } from './components/OfferBuilderView';
+import { BrandBuilderView } from './components/BrandBuilderView';
+import { WebsitePlannerView } from './components/WebsitePlannerView';
+import { MarketingBuilderView } from './components/MarketingBuilderView';
+import { SalesBuilderView } from './components/SalesBuilderView';
+import { BusinessDocumentsView } from './components/BusinessDocumentsView';
+import { 
+  aggregateBusinessMemory, 
+  fetchBusinessMemory, 
+  saveBusinessMemory 
+} from './services/businessMemoryService';
 import { 
   fetchUserStrategies, 
   saveStrategyToFirestore, 
@@ -108,6 +125,17 @@ const AppContent: React.FC = () => {
       case 'settings': return '/settings';
       case 'pricing': return '/pricing';
       case 'support': return '/support';
+      case 'mvp': return '/mvp';
+      case 'prd': return '/prd';
+      case 'discovery': return '/customer-discovery';
+      case 'persona': return '/customer-persona';
+      case 'offer': return '/offer-builder';
+      case 'brand': return '/brand-builder';
+      case 'website': return '/website-planner';
+      case 'marketing': return '/marketing-engine';
+      case 'sales': return '/sales-crm';
+      case 'documents': return '/legal-documents';
+      case 'admin': return '/admin';
       default: return '/dashboard';
     }
   };
@@ -115,6 +143,7 @@ const AppContent: React.FC = () => {
   const pathToTab = (pathname: string): AppNavTab | null => {
     const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
     if (normalized === '/dashboard' || normalized === '/command-center') return 'dashboard';
+    if (normalized === '/admin' || normalized === '/admin-dashboard') return 'admin';
     if (normalized === '/build-my-business' || normalized === '/build-business') return 'build_business';
     if (normalized === '/new-analysis') return 'new_analysis';
     if (normalized === '/saved-strategies') return 'saved_strategies';
@@ -123,6 +152,16 @@ const AppContent: React.FC = () => {
     if (normalized === '/settings' || normalized === '/profile') return 'settings';
     if (normalized === '/pricing') return 'pricing';
     if (normalized === '/support' || normalized === '/help') return 'support';
+    if (normalized === '/mvp' || normalized === '/mvp-builder') return 'mvp';
+    if (normalized === '/prd' || normalized === '/prd-generator') return 'prd';
+    if (normalized === '/customer-discovery' || normalized === '/discovery') return 'discovery';
+    if (normalized === '/customer-persona' || normalized === '/persona' || normalized === '/icp') return 'persona';
+    if (normalized === '/offer-builder' || normalized === '/offer') return 'offer';
+    if (normalized === '/brand-builder' || normalized === '/brand') return 'brand';
+    if (normalized === '/website-planner' || normalized === '/website') return 'website';
+    if (normalized === '/marketing-engine' || normalized === '/marketing') return 'marketing';
+    if (normalized === '/sales-crm' || normalized === '/sales') return 'sales';
+    if (normalized === '/legal-documents' || normalized === '/documents') return 'documents';
     return null;
   };
 
@@ -137,6 +176,21 @@ const AppContent: React.FC = () => {
 
   // Feedback modal state
   const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
+  const [feedbackInitialMode, setFeedbackInitialMode] = useState<'feedback' | 'problem'>('feedback');
+
+  // Onboarding modal state
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const [hasCheckedOnboarding, setHasCheckedOnboarding] = useState<boolean>(false);
+
+  // Trigger onboarding if authenticated user hasn't completed onboarding
+  useEffect(() => {
+    if (!authLoading && user && !isAnonymous && userProfile) {
+      if (!hasCheckedOnboarding && userProfile.onboardingCompleted === false) {
+        setIsOnboardingOpen(true);
+        setHasCheckedOnboarding(true);
+      }
+    }
+  }, [authLoading, user, isAnonymous, userProfile, hasCheckedOnboarding]);
 
   // Track intended protected destination for post-login redirect
   const [intendedDestination, setIntendedDestination] = useState<string | null>(null);
@@ -271,9 +325,6 @@ const AppContent: React.FC = () => {
   const [isLogoLoading, setIsLogoLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Onboarding modal visibility
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
-
   // Concept History State (keeps last 3 concepts)
   const [conceptHistory, setConceptHistory] = useState<ConceptHistoryItem[]>(() => {
     try {
@@ -291,6 +342,118 @@ const AppContent: React.FC = () => {
   const [wizardPrefill, setWizardPrefill] = useState<Partial<WizardData> | null>(null);
   const [currentWizardData, setCurrentWizardData] = useState<WizardData | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(false);
+
+  // Phase 2 Shared Business Memory Context
+  const [businessMemory, setBusinessMemory] = useState<BusinessMemory>(() => 
+    aggregateBusinessMemory(
+      user?.uid || 'anonymous',
+      null,
+      null,
+      null,
+      [],
+      []
+    )
+  );
+
+  // Cache of the raw stored memory from Firestore to prevent redundant network queries
+  const storedMemoryCacheRef = useRef<Partial<BusinessMemory> | undefined>(undefined);
+  const loadedUidRef = useRef<string | null>(null);
+
+  // Consolidated Firestore initial data fetcher: runs once per authenticated user session,
+  // consolidating strategies, ideas, and business memory into a single coordinated fetch.
+  useEffect(() => {
+    const currentUid = user?.uid || null;
+
+    // Handle logged-out state
+    if (!currentUid) {
+      loadedUidRef.current = null;
+      storedMemoryCacheRef.current = undefined;
+      setSavedStrategies(getSavedStrategies());
+      setSavedIdeas(getSavedIdeas());
+      setBusinessMemory(aggregateBusinessMemory('anonymous', null, null, null, [], []));
+      return;
+    }
+
+    // Skip if we have already fetched initial data for this exact authenticated user ID
+    if (loadedUidRef.current === currentUid) {
+      return;
+    }
+
+    let isMounted = true;
+    loadedUidRef.current = currentUid;
+
+    async function loadAllInitialUserData(uid: string) {
+      setIsLoadingData(true);
+      try {
+        // Parallelized, non-redundant batch fetch
+        const [strategies, ideas, storedMem] = await Promise.all([
+          fetchUserStrategies(uid),
+          fetchUserIdeas(uid),
+          fetchBusinessMemory(uid)
+        ]);
+
+        if (!isMounted) return;
+
+        if (strategies && strategies.length > 0) {
+          setSavedStrategies(strategies);
+          syncStrategiesWithLocal(strategies, uid);
+        }
+        if (ideas && ideas.length > 0) {
+          setSavedIdeas(ideas);
+          syncIdeasWithLocal(ideas, uid);
+        }
+
+        storedMemoryCacheRef.current = storedMem || undefined;
+
+        // Immediately compute aggregated business memory with freshly loaded data
+        const initialStrategy = (strategies && strategies.length > 0) ? strategies[0] : null;
+        const initialMemory = aggregateBusinessMemory(
+          uid,
+          initialStrategy,
+          null,
+          null,
+          [],
+          [],
+          storedMem || undefined
+        );
+        setBusinessMemory(initialMemory);
+      } catch (err) {
+        console.warn('Could not load initial data from Firestore:', err);
+      } finally {
+        if (isMounted) setIsLoadingData(false);
+      }
+    }
+
+    loadAllInitialUserData(currentUid);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.uid]);
+
+  // Synchronize business memory in-memory when activeStrategy, analysisResult, or strategies change
+  // without triggering redundant Firestore read calls
+  useEffect(() => {
+    const uid = user?.uid || 'anonymous';
+    const active = activeStrategy || savedStrategies[0] || null;
+    const stratResult = analysisResult ? (analysisResult as StrategyResponse) : null;
+    
+    setBusinessMemory(aggregateBusinessMemory(
+      uid,
+      active,
+      stratResult,
+      null,
+      [],
+      [],
+      storedMemoryCacheRef.current
+    ));
+  }, [user?.uid, activeStrategy, analysisResult, savedStrategies]);
+
+  const handleUpdateBusinessMemory = async (updated: BusinessMemory) => {
+    storedMemoryCacheRef.current = updated;
+    setBusinessMemory(updated);
+    await saveBusinessMemory(user?.uid || 'anonymous', updated);
+  };
 
   const [showTeamModal, setShowTeamModal] = useState(false);
 
@@ -311,54 +474,6 @@ const AppContent: React.FC = () => {
     });
     return () => unsubscribe();
   }, [user?.uid]);
-
-  // Load Firestore data whenever authenticated user changes
-  useEffect(() => {
-    if (!user) {
-      setSavedStrategies(getSavedStrategies());
-      setSavedIdeas(getSavedIdeas());
-      return;
-    }
-
-    let isMounted = true;
-    async function loadFirestoreData() {
-      setIsLoadingData(true);
-      try {
-        const [strategies, ideas] = await Promise.all([
-          fetchUserStrategies(user!.uid),
-          fetchUserIdeas(user!.uid),
-        ]);
-
-        if (isMounted) {
-          if (strategies && strategies.length > 0) {
-            setSavedStrategies(strategies);
-            syncStrategiesWithLocal(strategies, user!.uid);
-          }
-          if (ideas && ideas.length > 0) {
-            setSavedIdeas(ideas);
-            syncIdeasWithLocal(ideas, user!.uid);
-          }
-        }
-      } catch (err) {
-        console.warn('Could not load initial data from Firestore:', err);
-      } finally {
-        if (isMounted) setIsLoadingData(false);
-      }
-    }
-
-    loadFirestoreData();
-
-    // Check if onboarding needs to be shown for first-time signups
-    if (userProfile && userProfile.onboardingCompleted === false && !isAnonymous) {
-      setShowOnboarding(true);
-    } else {
-      setShowOnboarding(false);
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [user, userProfile, isAnonymous]);
 
   // Derived real dashboard stats from active strategies & ideas
   const overviewStats = getDashboardStats(user?.uid, savedStrategies, savedIdeas);
@@ -488,8 +603,8 @@ const AppContent: React.FC = () => {
           }
         },
         prefill: {
-          name: userProfile?.displayName || user.displayName || '',
-          email: user.email || '',
+          name: userProfile?.displayName || user?.displayName || '',
+          email: user?.email || '',
         },
         theme: {
           color: planType === 'enterprise' ? '#7e22ce' : '#4f46e5',
@@ -877,6 +992,24 @@ const AppContent: React.FC = () => {
     setComments([...comments, newComment]);
   };
 
+  // Guard against brief mounting of private components and prevent flash of unauthenticated
+  // landing page while Firebase Auth is checking credentials or completing redirect flow
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 font-sans">
+        <div className="flex flex-col items-center gap-4 text-center px-4">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <BrainCircuit className="w-6 h-6 animate-pulse text-indigo-400" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-white tracking-tight">StratIQ</h2>
+            <p className="text-xs text-slate-400 mt-1">Verifying session & initializing workspace...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // If unauthenticated, display the SaaS landing page with signup / login
   if (!user) {
     return (
@@ -898,33 +1031,17 @@ const AppContent: React.FC = () => {
           currentTab={currentTab}
           onSelectTab={handleNavigateTab}
           onLogout={handleLogoutSuccess}
-          avatarUrl={user.photoURL} 
-          userEmail={user.email}
-          displayName={userProfile?.displayName || user.displayName}
+          avatarUrl={user?.photoURL || null} 
+          userEmail={user?.email || null}
+          displayName={userProfile?.displayName || user?.displayName || 'Founder'}
           isVerified={isEmailVerified}
         />
 
-        {!isEmailVerified && !isAnonymous && (
+        {!isEmailVerified && !isAnonymous && user?.email && (
           <VerificationBanner 
             email={user.email} 
             onRefresh={refreshVerification}
             isOnline={isOnline} 
-          />
-        )}
-
-        {/* First-time Onboarding Modal */}
-        {showOnboarding && (
-          <OnboardingModal
-            userId={user.uid}
-            onComplete={() => {
-              setShowOnboarding(false);
-              refreshProfile();
-              showToast('Workspace tailored to your venture!', 'success');
-            }}
-            onSkip={() => {
-              setShowOnboarding(false);
-              refreshProfile();
-            }}
           />
         )}
         
@@ -961,6 +1078,11 @@ const AppContent: React.FC = () => {
               onViewAllStrategies={() => handleNavigateTab('saved_strategies')}
               onUpgradePro={() => handleNavigateTab('pricing')}
               onOpenBuildBusiness={() => handleNavigateTab('build_business')}
+              onNavigateTab={(tab) => handleNavigateTab(tab as AppNavTab)}
+              businessMemory={businessMemory}
+              onSaveBusinessMemory={handleUpdateBusinessMemory}
+              userId={user?.uid || 'anonymous'}
+              userName={userProfile?.displayName || user?.displayName || 'Founder'}
             />
           )}
 
@@ -1122,12 +1244,17 @@ const AppContent: React.FC = () => {
             <ProfileSettings 
               user={user} 
               profile={userProfile}
-              onBack={() => setCurrentTab('dashboard')} 
+              subscription={subscription}
+              businessMemory={businessMemory}
+              savedStrategies={savedStrategies}
+              savedIdeas={savedIdeas}
+              onBack={() => handleNavigateTab('dashboard')} 
               onProfileUpdate={refreshProfile}
               onAccountDeleted={() => {
-                setCurrentTab('dashboard');
+                handleNavigateTab('dashboard');
                 showToast('Account deleted successfully.', 'info');
               }}
+              onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
             />
           )}
 
@@ -1137,6 +1264,135 @@ const AppContent: React.FC = () => {
               onBack={() => setCurrentTab('dashboard')}
               onOpenLogin={handleOpenLogin}
             />
+          )}
+
+          {/* 9. MVP BUILDER */}
+          {currentTab === 'mvp' && (
+            <div className="animate-fadeIn">
+              <MvpBuilderView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 10. PRD GENERATOR */}
+          {currentTab === 'prd' && (
+            <div className="animate-fadeIn">
+              <PrdGeneratorView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 11. CUSTOMER DISCOVERY */}
+          {currentTab === 'discovery' && (
+            <div className="animate-fadeIn">
+              <CustomerDiscoveryView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 12. CUSTOMER PERSONA (ICP) */}
+          {currentTab === 'persona' && (
+            <div className="animate-fadeIn">
+              <CustomerPersonaView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 13. OFFER BUILDER */}
+          {currentTab === 'offer' && (
+            <div className="animate-fadeIn">
+              <OfferBuilderView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 14. BRAND BUILDER */}
+          {currentTab === 'brand' && (
+            <div className="animate-fadeIn">
+              <BrandBuilderView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 15. WEBSITE PLANNER */}
+          {currentTab === 'website' && (
+            <div className="animate-fadeIn">
+              <WebsitePlannerView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 16. MARKETING ENGINE */}
+          {currentTab === 'marketing' && (
+            <div className="animate-fadeIn">
+              <MarketingBuilderView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 17. SALES CRM & SCRIPTS */}
+          {currentTab === 'sales' && (
+            <div className="animate-fadeIn">
+              <SalesBuilderView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 18. LEGAL & BUSINESS DOCUMENTS */}
+          {currentTab === 'documents' && (
+            <div className="animate-fadeIn">
+              <BusinessDocumentsView 
+                userId={user?.uid || 'anonymous'}
+                businessMemory={businessMemory}
+                onMemoryUpdated={handleUpdateBusinessMemory}
+                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+              />
+            </div>
+          )}
+
+          {/* 19. ADMIN DASHBOARD */}
+          {currentTab === 'admin' && (
+            <div className="animate-fadeIn">
+              <AdminDashboardView 
+                onBackToDashboard={() => handleNavigateTab('dashboard')} 
+              />
+            </div>
           )}
         </main>
       </div>
@@ -1177,7 +1433,7 @@ const AppContent: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setCurrentTab('support')}
+                onClick={() => handleNavigateTab('support')}
                 className="text-slate-400 hover:text-indigo-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LifeBuoy className="w-3.5 h-3.5 text-slate-400" />
@@ -1186,11 +1442,30 @@ const AppContent: React.FC = () => {
 
               <span className="hidden sm:inline text-slate-700">•</span>
 
+              {/* Report a problem */}
+              <button
+                type="button"
+                id="footer-report-problem-btn"
+                onClick={() => {
+                  setFeedbackInitialMode('problem');
+                  setIsFeedbackOpen(true);
+                }}
+                className="text-slate-400 hover:text-rose-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Report a bug or problem"
+              >
+                <span>Report a Problem</span>
+              </button>
+
+              <span className="hidden sm:inline text-slate-700">•</span>
+
               {/* Send Feedback Modal Trigger */}
               <button
                 type="button"
                 id="footer-send-feedback-btn"
-                onClick={() => setIsFeedbackOpen(true)}
+                onClick={() => {
+                  setFeedbackInitialMode('feedback');
+                  setIsFeedbackOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 transition-all font-medium cursor-pointer shadow-sm"
                 title="Send qualitative feedback on AI strategies"
               >
@@ -1222,8 +1497,24 @@ const AppContent: React.FC = () => {
       <FeedbackModal
         isOpen={isFeedbackOpen}
         onClose={() => setIsFeedbackOpen(false)}
+        initialMode={feedbackInitialMode}
         strategyName={activeStrategy?.title || analysisResult?.brandIdentity?.companyNameSuggestions?.[0] || currentWizardData?.businessIdea || ''}
       />
+
+      {/* 5-Step Startup Onboarding Modal */}
+      {isOnboardingOpen && (
+        <OnboardingModal
+          isOpen={isOnboardingOpen}
+          userId={user?.uid || ''}
+          onClose={() => setIsOnboardingOpen(false)}
+          onSkip={() => setIsOnboardingOpen(false)}
+          onComplete={async (data) => {
+            setIsOnboardingOpen(false);
+            await refreshProfile();
+            showToast(`Welcome to StratIQ, ${data?.businessName || 'Founder'}! Your workspace foundation is ready.`, 'success');
+          }}
+        />
+      )}
     </div>
   );
 };

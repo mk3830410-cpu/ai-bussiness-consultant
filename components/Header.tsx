@@ -23,12 +23,41 @@ import {
   Sun,
   Moon,
   LifeBuoy,
-  Rocket
+  Rocket,
+  Layers,
+  FileCode,
+  Users,
+  Target,
+  DollarSign,
+  Palette,
+  Globe,
+  Megaphone,
+  FileCheck
 } from 'lucide-react';
 import { useAuth } from '../services/AuthContext';
 import { useTheme } from '../services/ThemeContext';
 
-export type AppNavTab = 'dashboard' | 'build_business' | 'new_analysis' | 'saved_strategies' | 'ideas_vault' | 'advisor' | 'pricing' | 'settings' | 'support';
+export type AppNavTab = 
+  | 'dashboard' 
+  | 'build_business' 
+  | 'new_analysis' 
+  | 'saved_strategies' 
+  | 'ideas_vault' 
+  | 'advisor' 
+  | 'pricing' 
+  | 'settings' 
+  | 'support'
+  | 'mvp'
+  | 'prd'
+  | 'discovery'
+  | 'persona'
+  | 'offer'
+  | 'brand'
+  | 'website'
+  | 'marketing'
+  | 'sales'
+  | 'documents'
+  | 'admin';
 
 export interface HeaderProps {
   currentTab?: AppNavTab;
@@ -68,10 +97,12 @@ export const Header: React.FC<HeaderProps> = ({
   const isEnterprise = subscription?.plan === 'enterprise' && subscription?.status === 'active';
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isFounderHubOpen, setIsFounderHubOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   
   const menuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
+  const founderHubRef = useRef<HTMLDivElement>(null);
 
   // Mock initial strategic notifications for executive dashboard feel
   const [notifications, setNotifications] = useState<NotificationItem[]>([
@@ -119,6 +150,9 @@ export const Header: React.FC<HeaderProps> = ({
       }
       if (notificationsRef.current && !notificationsRef.current.contains(target)) {
         setIsNotificationsOpen(false);
+      }
+      if (founderHubRef.current && !founderHubRef.current.contains(target)) {
+        setIsFounderHubOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -174,12 +208,27 @@ export const Header: React.FC<HeaderProps> = ({
   if (user) {
     const authNavItems: { id: AppNavTab; label: string; icon: React.ElementType }[] = [
       { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard },
-      { id: 'build_business', label: 'Build My Business', icon: Rocket },
+      { id: 'build_business', label: '12-Stage Roadmap', icon: Rocket },
       { id: 'new_analysis', label: 'New Analysis', icon: Sparkles },
       { id: 'saved_strategies', label: 'Saved Strategies', icon: FolderGit2 },
       { id: 'ideas_vault', label: 'Idea Vault', icon: Lightbulb },
       { id: 'advisor', label: 'AI Advisor', icon: Bot },
     ];
+
+    const founderHubItems: { id: AppNavTab; label: string; icon: React.ElementType; desc: string }[] = [
+      { id: 'mvp', label: 'MVP Builder', icon: Layers, desc: 'Scope smallest testable product' },
+      { id: 'prd', label: 'PRD Generator', icon: FileCode, desc: 'User stories & technical specs' },
+      { id: 'discovery', label: 'Customer Discovery', icon: Users, desc: 'Interview tracker & script' },
+      { id: 'persona', label: 'Customer Persona (ICP)', icon: Target, desc: 'Ideal customer profile & triggers' },
+      { id: 'offer', label: 'Offer Builder', icon: DollarSign, desc: 'Pricing packages & deliverables' },
+      { id: 'brand', label: 'Brand Builder', icon: Palette, desc: 'Identity, voice & design tokens' },
+      { id: 'website', label: 'Website Planner', icon: Globe, desc: 'Homepage copy & SEO meta' },
+      { id: 'marketing', label: 'Marketing Engine', icon: Megaphone, desc: '30-Day launch plan & copy' },
+      { id: 'sales', label: 'Sales CRM & Scripts', icon: TrendingUp, desc: 'Pipeline, scripts & battlecards' },
+      { id: 'documents', label: 'Legal & Business Docs', icon: FileCheck, desc: 'Standard agreements & templates' },
+    ];
+
+    const isFounderHubActive = founderHubItems.some(item => item.id === currentTab);
 
     const initial = effectiveName 
       ? effectiveName.charAt(0).toUpperCase() 
@@ -233,6 +282,62 @@ export const Header: React.FC<HeaderProps> = ({
                   </button>
                 );
               })}
+
+              {/* Founder Tools (Phase 2 Hub Dropdown) */}
+              <div className="relative" ref={founderHubRef}>
+                <button
+                  id="nav-founder-hub-btn"
+                  onClick={() => setIsFounderHubOpen(!isFounderHubOpen)}
+                  className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-200 cursor-pointer ${
+                    isFounderHubActive
+                      ? 'text-indigo-300 bg-indigo-500/15 font-semibold border border-indigo-500/30'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
+                  }`}
+                >
+                  <Layers className={`w-3.5 h-3.5 ${isFounderHubActive ? 'text-indigo-400' : 'text-slate-400'}`} />
+                  <span>Founder Tools</span>
+                  <ChevronDown className={`w-3 h-3 transition-transform ${isFounderHubOpen ? 'rotate-180' : ''}`} />
+                  {isFounderHubActive && (
+                    <span className="absolute -bottom-[13px] left-1/2 -translate-x-1/2 w-4 h-0.5 bg-indigo-400 rounded-full shadow-sm shadow-indigo-400" />
+                  )}
+                </button>
+
+                {isFounderHubOpen && (
+                  <div className="absolute left-0 mt-2 w-80 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-3 py-2 border-b border-slate-800">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+                        Product & GTM Execution Suite
+                      </span>
+                    </div>
+                    <div className="max-h-[380px] overflow-y-auto py-1 space-y-0.5 custom-scrollbar">
+                      {founderHubItems.map((hubItem) => {
+                        const HubIcon = hubItem.icon;
+                        const isCurrent = currentTab === hubItem.id;
+                        return (
+                          <button
+                            key={hubItem.id}
+                            onClick={() => {
+                              onSelectTab?.(hubItem.id);
+                              setIsFounderHubOpen(false);
+                            }}
+                            className={`w-full text-left flex items-start gap-2.5 p-2.5 rounded-xl text-xs transition-colors ${
+                              isCurrent
+                                ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 font-semibold'
+                                : 'text-slate-300 hover:bg-slate-800/70'
+                            }`}
+                          >
+                            <HubIcon className={`w-4 h-4 mt-0.5 shrink-0 ${isCurrent ? 'text-indigo-400' : 'text-slate-400'}`} />
+                            <div>
+                              <div className="text-slate-200 font-semibold">{hubItem.label}</div>
+                              <div className="text-[11px] text-slate-400 leading-tight">{hubItem.desc}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </nav>
 
             {/* Right: Balanced Controls (Notifications, Settings, User Profile) */}
@@ -488,6 +593,33 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               })}
               
+              <div className="my-2 border-t border-slate-800" />
+              <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                Product & GTM Tools
+              </div>
+
+              {founderHubItems.map((hubItem) => {
+                const HubIcon = hubItem.icon;
+                const isActive = currentTab === hubItem.id;
+                return (
+                  <button
+                    key={hubItem.id}
+                    onClick={() => {
+                      onSelectTab?.(hubItem.id);
+                      setIsMobileNavOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                        : 'text-slate-300 hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <HubIcon className="w-4 h-4 text-indigo-400" />
+                    <span>{hubItem.label}</span>
+                  </button>
+                );
+              })}
+
               <div className="my-2 border-t border-slate-800" />
               
               <button

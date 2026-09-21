@@ -5,11 +5,13 @@ import {
   BuildStageStatus, 
   StrategyResponse, 
   WizardData,
+  IdeaStageData,
   ValidationStageData,
   CustomerStageData,
   BusinessModelStageData,
   PricingStageData,
   BrandStageData,
+  WebsiteStageData,
   MarketingStageData,
   OperationsStageData,
   LaunchStageData,
@@ -63,7 +65,7 @@ import { ProjectRoadmapTracker } from './ProjectRoadmapTracker';
 interface BuildMyBusinessProps {
   strategy?: StrategyResponse | null;
   wizardData?: Partial<WizardData> | null;
-  onNavigateTab?: (tab: any) => void;
+  onNavigateTab?: (tab: string) => void;
 }
 
 export const BuildMyBusiness: FC<BuildMyBusinessProps> = ({
@@ -534,9 +536,121 @@ function renderStageInteractiveContent(
   stageId: BuildStageId,
   roadmap: BuildMyBusinessRoadmap,
   persistChanges: (updated: BuildMyBusinessRoadmap) => void,
-  showToast: (msg: string, type?: any) => void
+  showToast: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void
 ) {
   switch (stageId) {
+    case 'idea': {
+      const d = roadmap.stages.idea?.data || {
+        businessName: roadmap.ventureName,
+        businessIdea: 'Venture concept',
+        problem: 'Customer friction',
+        solution: 'Targeted platform',
+        targetCustomer: 'Target audience',
+        businessType: 'B2B Software',
+        currentStage: 'Idea / Pre-launch',
+        goal: 'Validate and launch'
+      };
+      return (
+        <div className="space-y-6">
+          <div className="p-5 bg-indigo-950/30 rounded-2xl border border-indigo-500/40 text-xs space-y-2">
+            <span className="font-bold text-indigo-300 uppercase tracking-wider text-[10px]">
+              Stage 01: Understand My Idea & Venture Concept
+            </span>
+            <p className="text-sm font-semibold text-white leading-relaxed">
+              Define the core concept, target problem, and initial value hypothesis for {roadmap.ventureName}.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 space-y-2">
+              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
+                The Customer Problem
+              </label>
+              <textarea
+                value={d.problem}
+                onChange={(e) => {
+                  const updated = { ...roadmap };
+                  if (!updated.stages.idea) return;
+                  updated.stages.idea.data.problem = e.target.value;
+                  updated.stages.idea.generatedOutput = generateStageOutput('idea', updated);
+                  persistChanges(updated);
+                }}
+                rows={3}
+                className="w-full bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-xs sm:text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 resize-none"
+                placeholder="What critical friction or inefficiency does your audience experience?"
+              />
+            </div>
+
+            <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 space-y-2">
+              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
+                Proposed Solution
+              </label>
+              <textarea
+                value={d.solution}
+                onChange={(e) => {
+                  const updated = { ...roadmap };
+                  if (!updated.stages.idea) return;
+                  updated.stages.idea.data.solution = e.target.value;
+                  updated.stages.idea.generatedOutput = generateStageOutput('idea', updated);
+                  persistChanges(updated);
+                }}
+                rows={3}
+                className="w-full bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-xs sm:text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 resize-none"
+                placeholder="How does your venture solve this uniquely?"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
+              <span className="text-slate-400 font-medium">Target Customer</span>
+              <input
+                type="text"
+                value={d.targetCustomer}
+                onChange={(e) => {
+                  const updated = { ...roadmap };
+                  if (!updated.stages.idea) return;
+                  updated.stages.idea.data.targetCustomer = e.target.value;
+                  persistChanges(updated);
+                }}
+                className="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white text-xs mt-1"
+              />
+            </div>
+
+            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
+              <span className="text-slate-400 font-medium">Business Type</span>
+              <input
+                type="text"
+                value={d.businessType}
+                onChange={(e) => {
+                  const updated = { ...roadmap };
+                  if (!updated.stages.idea) return;
+                  updated.stages.idea.data.businessType = e.target.value;
+                  persistChanges(updated);
+                }}
+                className="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white text-xs mt-1"
+              />
+            </div>
+
+            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
+              <span className="text-slate-400 font-medium">Primary Goal</span>
+              <input
+                type="text"
+                value={d.goal}
+                onChange={(e) => {
+                  const updated = { ...roadmap };
+                  if (!updated.stages.idea) return;
+                  updated.stages.idea.data.goal = e.target.value;
+                  persistChanges(updated);
+                }}
+                className="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white text-xs mt-1"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     case 'validation': {
       const d = roadmap.stages.validation.data;
       return (
@@ -851,6 +965,115 @@ function renderStageInteractiveContent(
                   {val}
                 </span>
               ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    case 'website': {
+      const d = roadmap.stages.website?.data || {
+        homepage: 'Clear hero and conversion funnel.',
+        about: 'Founder background and motivation.',
+        productServices: 'Core features and workflow demo.',
+        pricingSection: 'Transparent tiers and FAQ.',
+        faq: [],
+        contact: 'Support channel and demo booking.',
+        trustElements: ['Secure', 'Money-Back Guarantee'],
+        primaryCTA: 'Get Started',
+        suggestedHomepageCopy: {
+          heroHeadline: `Build and scale ${roadmap.ventureName}`,
+          heroSubheadline: 'Your intelligent venture partner.',
+          ctaButtonText: 'Start Now',
+          valuePillars: ['Validation', 'Execution', 'Scale']
+        }
+      };
+      return (
+        <div className="space-y-6">
+          <div className="p-5 bg-indigo-950/30 rounded-2xl border border-indigo-500/40 text-xs space-y-2">
+            <span className="font-bold text-indigo-300 uppercase tracking-wider text-[10px]">
+              Stage 07: High-Converting Website Plan & Copy
+            </span>
+            <p className="text-sm font-semibold text-white leading-relaxed">
+              Design a zero-friction landing page, hero copy, and value pillars designed for maximum conversion.
+            </p>
+          </div>
+
+          {/* Hero Section Copy Editor */}
+          <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 space-y-4">
+            <h3 className="text-sm font-bold text-white">Hero Section Copywriting</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 font-medium mb-1">Headline</label>
+                <input
+                  type="text"
+                  value={d.suggestedHomepageCopy.heroHeadline}
+                  onChange={(e) => {
+                    const updated = { ...roadmap };
+                    if (!updated.stages.website) return;
+                    updated.stages.website.data.suggestedHomepageCopy.heroHeadline = e.target.value;
+                    updated.stages.website.generatedOutput = generateStageOutput('website', updated);
+                    persistChanges(updated);
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-medium mb-1">Subheadline</label>
+                <textarea
+                  rows={2}
+                  value={d.suggestedHomepageCopy.heroSubheadline}
+                  onChange={(e) => {
+                    const updated = { ...roadmap };
+                    if (!updated.stages.website) return;
+                    updated.stages.website.data.suggestedHomepageCopy.heroSubheadline = e.target.value;
+                    updated.stages.website.generatedOutput = generateStageOutput('website', updated);
+                    persistChanges(updated);
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-medium mb-1">Primary Call-to-Action (CTA)</label>
+                <input
+                  type="text"
+                  value={d.suggestedHomepageCopy.ctaButtonText}
+                  onChange={(e) => {
+                    const updated = { ...roadmap };
+                    if (!updated.stages.website) return;
+                    updated.stages.website.data.suggestedHomepageCopy.ctaButtonText = e.target.value;
+                    persistChanges(updated);
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-indigo-400 font-bold"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Page Architecture & Trust Signals */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
+              <span className="font-bold text-white block">Key Trust Signals & Guarantees</span>
+              <div className="flex flex-wrap gap-2">
+                {d.trustElements.map((t, i) => (
+                  <span key={i} className="px-2 py-1 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-medium">
+                    ✓ {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
+              <span className="font-bold text-white block">Core Value Pillars</span>
+              <div className="space-y-1">
+                {d.suggestedHomepageCopy.valuePillars.map((p, i) => (
+                  <p key={i} className="text-slate-300">
+                    <strong className="text-white">{i + 1}.</strong> {p}
+                  </p>
+                ))}
+              </div>
             </div>
           </div>
         </div>
