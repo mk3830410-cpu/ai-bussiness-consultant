@@ -27,7 +27,6 @@ import {
   Check
 } from 'lucide-react';
 import { SUPPORT_EMAIL, createSupportMailto } from '../supportConfig';
-import { FAQSection } from './FAQSection';
 
 interface LandingPageProps {
   initialAuthMode?: 'login' | 'signup' | 'forgot' | null;
@@ -252,7 +251,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* 4. FOUNDER WORKFLOW SECTION */}
-        <section className="py-16 bg-slate-900/30 border-y border-slate-800/80">
+        <section id="how-it-works" className="py-16 bg-slate-900/30 border-y border-slate-800/80">
           <div className="container mx-auto px-4 max-w-5xl">
             <div className="text-center mb-12">
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">Founder Workflow</span>
@@ -297,81 +296,151 @@ const LandingPage: React.FC<LandingPageProps> = ({
 
         {/* 5. PRICING PREVIEW */}
         <section id="pricing" className="py-20 relative">
-          <div className="container mx-auto px-4 max-w-4xl">
+          <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center mb-12">
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">Transparent Pricing</span>
               <h2 className="text-3xl font-extrabold text-white mt-1">Simple, Founder-Friendly Plans</h2>
-              <p className="text-xs text-slate-400 mt-2">Start for free, upgrade when you need deep dive analyses.</p>
+              <p className="text-xs text-slate-400 mt-2">Start free, upgrade when you need deeper business-building tools.</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-              <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-white">Starter</h3>
-                  <span className="text-xs text-slate-400 font-semibold uppercase">Free Forever</span>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+              {/* 1. STARTER */}
+              <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4 flex flex-col justify-between">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base font-bold text-white">Starter</h3>
+                    <span className="text-xs text-slate-400 font-semibold uppercase">Free Forever</span>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold text-white">$0</div>
+                    <p className="text-[11px] text-slate-400 mt-1">Explore StratIQ and validate your idea.</p>
+                  </div>
+                  <ul className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> 3 Business Analyses per month
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Basic Strategy Evaluation
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Startup Workspace & Onboarding
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> 1 Saved Strategy & Ideas Vault
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> 5 AI Co-Founder questions / mo
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Community & Email Support
+                    </li>
+                  </ul>
                 </div>
-                <div className="text-3xl font-extrabold text-white">$0</div>
-                <p className="text-xs text-slate-400">Core startup workspace to validate and shape initial concepts.</p>
-                <ul className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> Basic Strategy Evaluation
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> Startup Workspace & Onboarding
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> 1 Saved Strategy & Ideas Vault
-                  </li>
-                </ul>
                 <button
                   type="button"
+                  id="landing-starter-cta"
                   onClick={() => openAuthModal('signup')}
-                  className="w-full py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 text-white text-xs font-semibold transition"
+                  className="w-full py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 text-white text-xs font-semibold transition cursor-pointer"
                 >
                   Get Started Free
                 </button>
               </div>
 
-              <div className="p-6 rounded-2xl bg-slate-900 border-2 border-indigo-500 shadow-xl shadow-indigo-500/10 space-y-4 relative">
+              {/* 2. FOUNDER PRO */}
+              <div className="p-6 rounded-2xl bg-slate-900 border-2 border-indigo-500 shadow-xl shadow-indigo-500/10 space-y-4 relative flex flex-col justify-between">
                 <div className="absolute -top-3 right-5 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">
-                  Popular
+                  Most Popular
                 </div>
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-white">Founder Pro</h3>
-                  <span className="text-xs text-indigo-400 font-semibold uppercase">Full Suite</span>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base font-bold text-white">Founder Pro</h3>
+                    <span className="text-xs text-indigo-400 font-semibold uppercase">Execution Suite</span>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold text-white">
+                      $29 <span className="text-xs text-slate-400 font-normal">/ month</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">Build, launch, and grow with the complete founder toolkit.</p>
+                  </div>
+                  <ul className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Unlimited AI Strategy Generation
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Deep Dive 18-Vector Blueprints
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Complete 10-Stage Builder (MVP, Brand, PRD...)
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> 3-Year Financial Models & CSV Export
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Investor PDF & Strategy Data Export
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Priority 24/7 AI Advisor Support
+                    </li>
+                  </ul>
                 </div>
-                <div className="text-3xl font-extrabold text-white">
-                  $29 <span className="text-xs text-slate-400 font-normal">/ month</span>
-                </div>
-                <p className="text-xs text-slate-400">Unlimited analyses, 10-stage execution suite, and exports.</p>
-                <ul className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> Unlimited AI Strategy Generation
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> Complete 10-Stage Builder (MVP, Brand, PRD...)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400" /> Instant PDF & JSON Data Exports
-                  </li>
-                </ul>
                 <button
                   type="button"
+                  id="landing-pro-cta"
                   onClick={() => openAuthModal('signup')}
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-lg shadow-indigo-600/20"
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-lg shadow-indigo-600/20 cursor-pointer"
                 >
                   Start Founder Pro
                 </button>
+              </div>
+
+              {/* 3. TEAM SCALE */}
+              <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4 flex flex-col justify-between">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base font-bold text-white">Team Scale</h3>
+                    <span className="text-xs text-purple-400 font-semibold uppercase">Collaboration</span>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold text-white">
+                      $99 <span className="text-xs text-slate-400 font-normal">/ month</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">Collaborate with your team or clients and manage business workspaces.</p>
+                  </div>
+                  <ul className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Everything in Founder Pro
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-purple-400 shrink-0" /> Up to 5 Team Member Seats
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-purple-400 shrink-0" /> Shared Workspace & Comments <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded ml-1 font-mono">Coming Soon</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-purple-400 shrink-0" /> White-Label Reports <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded ml-1 font-mono">Coming Soon</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-purple-400 shrink-0" /> Custom Invoicing & GST Support
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check size={14} className="text-emerald-400 shrink-0" /> Dedicated Account Support
+                    </li>
+                  </ul>
+                </div>
+                <a
+                  id="landing-team-cta"
+                  href="mailto:stratiq.support@gmail.com?subject=StratIQ%20Team%20Scale%20Inquiry"
+                  className="w-full py-2.5 rounded-xl border border-purple-500/40 hover:border-purple-500 text-purple-300 hover:text-white bg-purple-950/30 text-center text-xs font-semibold transition block"
+                >
+                  Contact Sales
+                </a>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 6. FAQ SECTION */}
-        <FAQSection />
-
-        {/* 7. SUPPORT BANNER */}
-        <section className="py-12 border-t border-slate-800/80 bg-slate-900/30">
+        {/* 6. SUPPORT BANNER */}
+        <section id="support" className="py-12 border-t border-slate-800/80 bg-slate-900/30">
           <div className="container mx-auto px-4 max-w-4xl text-center space-y-3">
             <h3 className="text-base font-bold text-white">Need personal assistance or have questions?</h3>
             <p className="text-xs text-slate-400">

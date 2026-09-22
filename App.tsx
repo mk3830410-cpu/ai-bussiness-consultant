@@ -81,8 +81,11 @@ import {
 import { 
   UserUsage, 
   isFounderProActive, 
-  isTeamScaleActive 
+  isTeamScaleActive,
+  FeatureKey
 } from './subscriptionConfig';
+import { UpgradeModal } from './components/UpgradeModal';
+import { ProFeatureGate } from './components/ProFeatureGate';
 import { 
   subscribeToUserUsage, 
   recordAnalysisRun, 
@@ -177,6 +180,27 @@ const AppContent: React.FC = () => {
   // Feedback modal state
   const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
   const [feedbackInitialMode, setFeedbackInitialMode] = useState<'feedback' | 'problem'>('feedback');
+
+  // Unified Upgrade Modal State
+  const [upgradeModalState, setUpgradeModalState] = useState<{
+    isOpen: boolean;
+    featureKey?: FeatureKey;
+    title?: string;
+    description?: string;
+  }>({ isOpen: false });
+
+  const handleOpenUpgradeModal = useCallback((featureKey?: FeatureKey, title?: string, description?: string) => {
+    setUpgradeModalState({
+      isOpen: true,
+      featureKey,
+      title,
+      description,
+    });
+  }, []);
+
+  const handleCloseUpgradeModal = useCallback(() => {
+    setUpgradeModalState(prev => ({ ...prev, isOpen: false }));
+  }, []);
 
   // Onboarding modal state
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
@@ -1022,7 +1046,8 @@ const AppContent: React.FC = () => {
     );
   }
 
-  const currentPlan: SubscriptionTier = isPro ? 'pro' : (userProfile?.subscriptionPlan === 'enterprise' ? 'enterprise' : 'free');
+  const isTeam = (subscription?.plan === 'enterprise' || subscription?.plan === 'team') && subscription?.status === 'active';
+  const currentPlan: SubscriptionTier = isTeam ? 'team' : isPro ? 'pro' : 'starter';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col justify-between">
@@ -1134,7 +1159,7 @@ const AppContent: React.FC = () => {
                   initialData={wizardPrefill || undefined}
                   subscription={subscription}
                   usage={usage}
-                  onUpgradePro={() => setCurrentTab('pricing')}
+                  onUpgradePro={() => handleOpenUpgradeModal('deep_dive')}
                 />
               )}
 
@@ -1168,7 +1193,7 @@ const AppContent: React.FC = () => {
                   isCollaborative={currentPlan === 'enterprise'}
                   wizardData={currentWizardData}
                   subscription={subscription}
-                  onUpgradePro={() => handleNavigateTab('pricing')}
+                  onUpgradePro={() => handleOpenUpgradeModal('financial_projections')}
                   onLaunchBuildBusiness={() => handleNavigateTab('build_business')}
                 />
               )}
@@ -1186,7 +1211,7 @@ const AppContent: React.FC = () => {
               onDuplicateStrategy={handleDuplicateStrategy}
               onCreateNew={() => setCurrentTab('new_analysis')}
               onExportPdf={handleExportStrategyPdf}
-              onUpgradePro={() => setCurrentTab('pricing')}
+              onUpgradePro={() => handleOpenUpgradeModal('strategy_comparison')}
             />
           )}
 
@@ -1197,6 +1222,8 @@ const AppContent: React.FC = () => {
               onSaveIdea={handleSaveIdea}
               onDeleteIdea={handleDeleteIdea}
               onAnalyzeIdea={handleAnalyzeIdea}
+              subscription={subscription}
+              onOpenUpgradeModal={(key) => handleOpenUpgradeModal(key || 'csv_export')}
             />
           )}
 
@@ -1211,24 +1238,17 @@ const AppContent: React.FC = () => {
                 industry={activeStrategy?.industry || 'Technology & Services'}
                 subscription={subscription}
                 usage={usage}
-                onUpgradePro={() => setCurrentTab('pricing')}
+                onUpgradePro={() => handleOpenUpgradeModal('ai_advisor')}
               />
             </div>
           )}
 
           {/* 6. SUBSCRIPTION PRICING */}
           {currentTab === 'pricing' && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="text-center max-w-2xl mx-auto mb-8">
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">Subscription Plans</span>
-                <h2 className="text-3xl font-extrabold text-white mt-1">Upgrade Your Startup Velocity</h2>
-                <p className="text-sm text-slate-400 mt-2">
-                  Current plan: <strong className="text-indigo-400 uppercase">{currentPlan}</strong>
-                </p>
-              </div>
+            <div className="animate-fadeIn">
               <PricingPage 
                 onSelectPlan={(tier) => {
-                  if (tier === 'enterprise') handleGetTeamScale();
+                  if (tier === 'enterprise' || tier === 'team') handleGetTeamScale();
                   else handleGetProSubscription();
                 }} 
                 subscription={subscription}
@@ -1269,120 +1289,200 @@ const AppContent: React.FC = () => {
           {/* 9. MVP BUILDER */}
           {currentTab === 'mvp' && (
             <div className="animate-fadeIn">
-              <MvpBuilderView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="mvp_builder"
+                  onUpgradePro={() => handleOpenUpgradeModal('mvp_builder')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <MvpBuilderView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 10. PRD GENERATOR */}
           {currentTab === 'prd' && (
             <div className="animate-fadeIn">
-              <PrdGeneratorView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="prd_generator"
+                  onUpgradePro={() => handleOpenUpgradeModal('prd_generator')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <PrdGeneratorView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 11. CUSTOMER DISCOVERY */}
           {currentTab === 'discovery' && (
             <div className="animate-fadeIn">
-              <CustomerDiscoveryView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="customer_discovery"
+                  onUpgradePro={() => handleOpenUpgradeModal('customer_discovery')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <CustomerDiscoveryView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 12. CUSTOMER PERSONA (ICP) */}
           {currentTab === 'persona' && (
             <div className="animate-fadeIn">
-              <CustomerPersonaView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="customer_persona"
+                  onUpgradePro={() => handleOpenUpgradeModal('customer_persona')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <CustomerPersonaView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 13. OFFER BUILDER */}
           {currentTab === 'offer' && (
             <div className="animate-fadeIn">
-              <OfferBuilderView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="offer_builder"
+                  onUpgradePro={() => handleOpenUpgradeModal('offer_builder')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <OfferBuilderView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 14. BRAND BUILDER */}
           {currentTab === 'brand' && (
             <div className="animate-fadeIn">
-              <BrandBuilderView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="brand_builder"
+                  onUpgradePro={() => handleOpenUpgradeModal('brand_builder')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <BrandBuilderView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 15. WEBSITE PLANNER */}
           {currentTab === 'website' && (
             <div className="animate-fadeIn">
-              <WebsitePlannerView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="website_planner"
+                  onUpgradePro={() => handleOpenUpgradeModal('website_planner')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <WebsitePlannerView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 16. MARKETING ENGINE */}
           {currentTab === 'marketing' && (
             <div className="animate-fadeIn">
-              <MarketingBuilderView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="marketing_builder"
+                  onUpgradePro={() => handleOpenUpgradeModal('marketing_builder')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <MarketingBuilderView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 17. SALES CRM & SCRIPTS */}
           {currentTab === 'sales' && (
             <div className="animate-fadeIn">
-              <SalesBuilderView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="sales_builder"
+                  onUpgradePro={() => handleOpenUpgradeModal('sales_builder')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <SalesBuilderView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
           {/* 18. LEGAL & BUSINESS DOCUMENTS */}
           {currentTab === 'documents' && (
             <div className="animate-fadeIn">
-              <BusinessDocumentsView 
-                userId={user?.uid || 'anonymous'}
-                businessMemory={businessMemory}
-                onMemoryUpdated={handleUpdateBusinessMemory}
-                onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
-              />
+              {!isPro ? (
+                <ProFeatureGate 
+                  featureKey="business_documents"
+                  onUpgradePro={() => handleOpenUpgradeModal('business_documents')}
+                  onBackToDashboard={() => handleNavigateTab('dashboard')}
+                />
+              ) : (
+                <BusinessDocumentsView 
+                  userId={user?.uid || 'anonymous'}
+                  businessMemory={businessMemory}
+                  onMemoryUpdated={handleUpdateBusinessMemory}
+                  onNavigate={(t) => handleNavigateTab(t as AppNavTab)}
+                />
+              )}
             </div>
           )}
 
@@ -1437,7 +1537,7 @@ const AppContent: React.FC = () => {
                 className="text-slate-400 hover:text-indigo-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LifeBuoy className="w-3.5 h-3.5 text-slate-400" />
-                <span>Help Center & FAQ</span>
+                <span>Help & Support</span>
               </button>
 
               <span className="hidden sm:inline text-slate-700">•</span>
@@ -1515,6 +1615,19 @@ const AppContent: React.FC = () => {
           }}
         />
       )}
+
+      {/* Universal Pro Feature Upgrade Modal */}
+      <UpgradeModal
+        isOpen={upgradeModalState.isOpen}
+        featureKey={upgradeModalState.featureKey}
+        title={upgradeModalState.title}
+        description={upgradeModalState.description}
+        onClose={handleCloseUpgradeModal}
+        onUpgrade={() => {
+          handleCloseUpgradeModal();
+          handleNavigateTab('pricing');
+        }}
+      />
     </div>
   );
 };

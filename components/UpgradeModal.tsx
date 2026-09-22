@@ -1,16 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { 
   Zap, 
   X, 
   Check, 
   Sparkles, 
   ArrowRight, 
-  ShieldCheck, 
-  FileDown, 
-  TrendingUp, 
-  Layers 
+  ShieldCheck 
 } from 'lucide-react';
-import { PLAN_CONFIGS } from '../subscriptionConfig';
+import { PLAN_CONFIGS, GATED_FEATURES, FeatureKey } from '../subscriptionConfig';
+import { trackUpgradeModalOpened, trackUpgradeCtaClicked } from '../services/analytics';
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -18,7 +16,7 @@ interface UpgradeModalProps {
   onUpgrade: () => void;
   title?: string;
   description?: string;
-  featureKey?: string;
+  featureKey?: FeatureKey;
   featureTitle?: string;
 }
 
@@ -28,15 +26,42 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   onUpgrade,
   title,
   description,
+  featureKey,
   featureTitle,
 }) => {
+  const meta = featureKey ? GATED_FEATURES[featureKey] : null;
+  const isTeamRequired = meta?.minimumPlan === 'enterprise';
+  const effectiveFeatureTitle = featureTitle || meta?.name || (isTeamRequired ? 'Team Scale Feature' : 'Founder Pro Feature');
+  
+  // Track modal open
+  useEffect(() => {
+    if (isOpen) {
+      trackUpgradeModalOpened(effectiveFeatureTitle, featureKey || 'modal');
+    }
+  }, [isOpen, effectiveFeatureTitle, featureKey]);
+
   if (!isOpen) return null;
 
   const proConfig = PLAN_CONFIGS.pro;
+  const teamConfig = PLAN_CONFIGS.team;
+  const targetConfig = isTeamRequired ? teamConfig : proConfig;
 
-  const modalTitle = title || (featureTitle ? `${featureTitle} is a Pro Feature` : 'Upgrade to Founder Pro');
-  const modalDescription = description || 
-    'Unlock investor-grade startup tools, unlimited strategy generations, financial forecasts, and comprehensive export capabilities.';
+  const modalTitle = title || (isTeamRequired ? 'Unlock with Team Scale' : 'Unlock with Founder Pro');
+  const modalDescription = description || meta?.whyUseful || 
+    (isTeamRequired 
+      ? 'Collaborate with up to 5 team members, share workspaces, and access white-label strategy reporting.'
+      : 'Get access to advanced business-building tools, higher usage limits, and full venture execution engines.');
+
+  const handleCtaClick = () => {
+    if (isTeamRequired) {
+      window.location.href = teamConfig.contactMailto || 'mailto:stratiq.support@gmail.com?subject=StratIQ%20Team%20Scale%20Inquiry';
+      onClose();
+      return;
+    }
+    trackUpgradeCtaClicked(effectiveFeatureTitle, 'pro');
+    onClose();
+    onUpgrade();
+  };
 
   return (
     <div 
@@ -66,7 +91,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           </div>
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
-              Founder Pro Entitlement
+              {effectiveFeatureTitle}
             </span>
             <h3 className="text-xl font-extrabold text-white leading-tight">
               {modalTitle}
@@ -78,26 +103,30 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           {modalDescription}
         </p>
 
-        {/* Founder Pro Value Highlight Box */}
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 mb-6">
+        {/* Plan Value Highlight Box */}
+        <div className={`border rounded-2xl p-5 mb-6 ${
+          isTeamRequired ? 'bg-slate-800/90 border-purple-500/40' : 'bg-slate-800/80 border-slate-700'
+        }`}>
           <div className="flex items-baseline justify-between mb-3 border-b border-slate-700/60 pb-3">
             <div>
               <h4 className="text-base font-bold text-white flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Founder Pro</span>
+                <Sparkles className={`w-4 h-4 ${isTeamRequired ? 'text-purple-400' : 'text-amber-400'}`} />
+                <span>{targetConfig.name}</span>
               </h4>
-              <span className="text-xs text-slate-400">Everything needed to launch and scale</span>
+              <span className="text-xs text-slate-400">{targetConfig.positioning}</span>
             </div>
             <div className="text-right">
-              <span className="text-2xl font-black text-white">$29</span>
-              <span className="text-xs text-slate-400">/month</span>
+              <span className="text-2xl font-black text-white">{targetConfig.priceDisplay}</span>
+              <span className="text-xs text-slate-400">{targetConfig.period}</span>
             </div>
           </div>
 
           <ul className="space-y-2.5 text-xs text-slate-200">
-            {proConfig.features.map((feature, idx) => (
+            {targetConfig.features.slice(0, 5).map((feature, idx) => (
               <li key={idx} className="flex items-center gap-2.5">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                  isTeamRequired ? 'bg-purple-500/20 text-purple-400' : 'bg-emerald-500/20 text-emerald-400'
+                }`}>
                   <Check className="w-3 h-3" />
                 </div>
                 <span className="font-medium">{feature}</span>
@@ -109,19 +138,20 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center gap-3">
           <button
-            onClick={() => {
-              onClose();
-              onUpgrade();
-            }}
-            className="w-full py-3.5 px-5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transform hover:scale-[1.02]"
+            onClick={handleCtaClick}
+            className={`w-full py-3.5 px-5 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2 transform hover:scale-[1.02] cursor-pointer ${
+              isTeamRequired
+                ? 'bg-purple-600 hover:bg-purple-500 shadow-purple-600/30'
+                : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-indigo-600/30'
+            }`}
           >
-            <span>Upgrade to Founder Pro — $29/mo</span>
+            <span>{isTeamRequired ? 'Contact Sales for Team Scale' : 'Upgrade to Pro'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
           
           <button
             onClick={onClose}
-            className="w-full sm:w-auto py-3.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
+            className="w-full sm:w-auto py-3.5 px-5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors cursor-pointer"
           >
             Maybe Later
           </button>
@@ -130,3 +160,4 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     </div>
   );
 };
+

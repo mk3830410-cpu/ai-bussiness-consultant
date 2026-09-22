@@ -277,7 +277,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     );
   }
 
-  const activePlanName = subscription?.plan === 'enterprise' 
+  const activePlanName = (subscription?.plan === 'enterprise' || subscription?.plan === 'team')
     ? 'Team Scale ($99/mo)' 
     : subscription?.plan === 'pro' 
     ? 'Founder Pro ($29/mo)' 

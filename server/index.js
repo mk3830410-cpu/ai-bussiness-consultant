@@ -251,16 +251,17 @@ app.post('/api/razorpay/create-subscription', async (req, res, next) => {
       });
     }
 
-    const planType = (req.body?.planType === 'enterprise') ? 'enterprise' : 'pro';
-    const planEnvKey = planType === 'enterprise' ? 'RAZORPAY_TEAM_PLAN_ID' : 'RAZORPAY_PRO_PLAN_ID';
-    const planId = planType === 'enterprise' 
+    const isTeamRequested = req.body?.planType === 'enterprise' || req.body?.planType === 'team';
+    const planType = isTeamRequested ? 'team' : 'pro';
+    const planEnvKey = isTeamRequested ? 'RAZORPAY_TEAM_PLAN_ID' : 'RAZORPAY_PRO_PLAN_ID';
+    const planId = isTeamRequested 
       ? (process.env.RAZORPAY_TEAM_PLAN_ID || process.env.RAZORPAY_SCALE_PLAN_ID) 
       : process.env.RAZORPAY_PRO_PLAN_ID;
 
     if (!planId) {
       return res.status(500).json({
         success: false,
-        message: `${planEnvKey} is not configured in server environment. Please set it in Render to support ${planType === 'enterprise' ? 'Team Scale ($99/mo)' : 'Founder Pro ($29/mo)'}.`
+        message: `${planEnvKey} is not configured in server environment. Please set it in Render to support ${isTeamRequested ? 'Team Scale ($99/mo)' : 'Founder Pro ($29/mo)'}.`
       });
     }
 
@@ -271,11 +272,15 @@ app.post('/api/razorpay/create-subscription', async (req, res, next) => {
     const existingSub = userData?.subscription;
 
     // Check if already actively subscribed to this plan
-    if (existingSub && existingSub.plan === planType && existingSub.status === 'active') {
+    const isAlreadySubscribed = existingSub && existingSub.status === 'active' && (
+      existingSub.plan === planType || 
+      (isTeamRequested && (existingSub.plan === 'team' || existingSub.plan === 'enterprise'))
+    );
+    if (isAlreadySubscribed) {
       return res.status(409).json({
         success: false,
         code: 'ALREADY_SUBSCRIBED',
-        message: `You already have an active ${planType === 'enterprise' ? 'Team Scale' : 'Founder Pro'} subscription.`
+        message: `You already have an active ${isTeamRequested ? 'Team Scale' : 'Founder Pro'} subscription.`
       });
     }
 
@@ -364,7 +369,8 @@ app.post('/api/razorpay/verify', async (req, res, next) => {
     const userDocRef = db.collection('users').doc(uid);
     const existingDoc = await userDocRef.get();
     const existingData = existingDoc.exists ? existingDoc.data() : null;
-    const planType = req.body?.planType || existingData?.subscription?.plan || 'pro';
+    const rawPlan = req.body?.planType || existingData?.subscription?.plan || 'pro';
+    const planType = (rawPlan === 'enterprise' || rawPlan === 'team') ? 'team' : 'pro';
 
     // Update Firestore to active
     await userDocRef.set({
@@ -381,7 +387,7 @@ app.post('/api/razorpay/verify', async (req, res, next) => {
     return res.status(200).json({
       success: true,
       planType,
-      message: `Payment verified and ${planType === 'enterprise' ? 'Team Scale ($99/mo)' : 'Founder Pro ($29/mo)'} subscription activated successfully.`
+      message: `Payment verified and ${planType === 'team' ? 'Team Scale ($99/mo)' : 'Founder Pro ($29/mo)'} subscription activated successfully.`
     });
   } catch (err) {
     next(err);
@@ -468,11 +474,13 @@ app.post('/api/razorpay/webhook', async (req, res) => {
           ? new Date(subscriptionEntity.current_end * 1000).toISOString() 
           : null;
 
-        const targetPlan = (
+        const isTeamEvent = (
           subscriptionEntity.notes?.plan_type === 'enterprise' || 
+          subscriptionEntity.notes?.plan_type === 'team' || 
           planId === process.env.RAZORPAY_TEAM_PLAN_ID || 
           planId === process.env.RAZORPAY_SCALE_PLAN_ID
-        ) ? 'enterprise' : 'pro';
+        );
+        const targetPlan = isTeamEvent ? 'team' : 'pro';
 
         switch (eventName) {
           case 'subscription.authenticated':
@@ -853,8 +861,28 @@ app.post('/api/entitlements/verify', async (req, res, next) => {
     const subscription = userData?.subscription || { plan: 'starter', status: 'inactive' };
 
     const isPro = subscription?.plan === 'pro' && subscription?.status === 'active';
-    const isEnterprise = subscription?.plan === 'enterprise' && subscription?.status === 'active';
-    const isPaidActive = isPro || isEnterprise;
+    const isTeam = (subscription?.plan === 'enterprise' || subscription?.plan === 'team') && subscription?.status === 'active';
+    const isPaidActive = isPro || isTeam;
+
+    const teamSpecificFeatures = [
+      'team_collaboration',
+      'team_members',
+      'shared_workspace',
+      'shared_comments',
+      'white_label_reports',
+      'shared_documents',
+      'client_reports'
+    ];
+
+    if (teamSpecificFeatures.includes(feature) && !isTeam) {
+      return res.status(403).json({
+        success: false,
+        entitled: false,
+        requiredPlan: 'team',
+        feature,
+        message: `This feature (${feature}) requires the Team Scale plan ($99/mo). Please contact sales at stratiq.support@gmail.com.`
+      });
+    }
 
     if (!isPaidActive) {
       return res.status(403).json({
@@ -869,7 +897,7 @@ app.post('/api/entitlements/verify', async (req, res, next) => {
     return res.status(200).json({
       success: true,
       entitled: true,
-      plan: isEnterprise ? 'enterprise' : 'pro'
+      plan: isTeam ? 'team' : 'pro'
     });
   } catch (err) {
     next(err);

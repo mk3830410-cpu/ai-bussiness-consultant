@@ -94,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { user, authLoading, logout, isEmailVerified, isPro, subscription } = useAuth();
   const { theme, toggleTheme, isDark } = useTheme();
-  const isEnterprise = subscription?.plan === 'enterprise' && subscription?.status === 'active';
+  const isEnterprise = (subscription?.plan === 'enterprise' || subscription?.plan === 'team') && subscription?.status === 'active';
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isFounderHubOpen, setIsFounderHubOpen] = useState(false);
@@ -678,6 +678,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'features', label: 'Features' },
     { id: 'how-it-works', label: 'How It Works' },
     { id: 'pricing', label: 'Pricing' },
+    { id: 'support', label: 'Support' },
   ];
 
   return (

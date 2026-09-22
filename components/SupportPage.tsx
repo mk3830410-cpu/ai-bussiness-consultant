@@ -14,7 +14,6 @@ import {
   LifeBuoy
 } from 'lucide-react';
 import { SUPPORT_EMAIL, createSupportMailto, SUPPORT_MESSAGES } from '../supportConfig';
-import { FAQSection } from './FAQSection';
 
 interface SupportPageProps {
   onBack?: () => void;
@@ -194,9 +193,6 @@ export const SupportPage: React.FC<SupportPageProps> = ({ onBack, onOpenLogin })
             })}
           </div>
         </div>
-
-        {/* Embedded Compact FAQ */}
-        <FAQSection className="pt-8 pb-4" />
       </main>
 
       {/* Footer */}

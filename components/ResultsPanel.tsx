@@ -140,6 +140,10 @@ const ResultsPanel: React.FC<ResultsPanelProps> = (props) => {
 
   const handleDownloadPdfDirect = async () => {
     if (!props.analysisResult) return;
+    if (!isPaidActive) {
+      props.onUpgradePro?.();
+      return;
+    }
     setIsExportingPDF(true);
     try {
       const resObj = props.analysisResult as any;
@@ -163,11 +167,15 @@ const ResultsPanel: React.FC<ResultsPanelProps> = (props) => {
   };
 
   const handleInitiatePdfExport = () => {
-      if (props.analysisMode === 'deep') {
-          setShowExportModal(true);
-      } else {
-          handleExportPDF([]); // For non-deep-dive, just export everything
-      }
+    if (!isPaidActive) {
+      props.onUpgradePro?.();
+      return;
+    }
+    if (props.analysisMode === 'deep') {
+      setShowExportModal(true);
+    } else {
+      handleExportPDF([]); // For non-deep-dive, just export everything
+    }
   };
 
   const handleExportPDF = async (selectedSections: string[]) => {

@@ -25,7 +25,8 @@ import {
   Check,
   Hash
 } from 'lucide-react';
-import { BusinessIdeaItem, BusinessIdeaStatus } from '../types';
+import { BusinessIdeaItem, BusinessIdeaStatus, UserSubscription } from '../types';
+import { isFounderProActive, isTeamScaleActive, FeatureKey } from '../subscriptionConfig';
 import { useToast } from './Toast';
 
 interface BusinessIdeasVaultProps {
@@ -33,6 +34,8 @@ interface BusinessIdeasVaultProps {
   onSaveIdea: (idea: BusinessIdeaItem) => void;
   onDeleteIdea: (id: string) => void;
   onAnalyzeIdea: (idea: BusinessIdeaItem) => void;
+  subscription?: UserSubscription | null;
+  onOpenUpgradeModal?: (featureKey: FeatureKey) => void;
 }
 
 const STATUS_CONFIG: Record<BusinessIdeaStatus, { label: string; bg: string; text: string; border: string; icon: any }> = {
@@ -87,6 +90,8 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
   onSaveIdea,
   onDeleteIdea,
   onAnalyzeIdea,
+  subscription,
+  onOpenUpgradeModal,
 }) => {
   const { showToast } = useToast();
 
@@ -296,6 +301,14 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
 
   // Export as Formatted CSV (RFC 4180 compliant)
   const handleExportCSV = (forceAll: boolean = false) => {
+    // Entitlement verification for CSV export
+    if (subscription && !isFounderProActive(subscription) && !isTeamScaleActive(subscription)) {
+      if (onOpenUpgradeModal) {
+        onOpenUpgradeModal('csv_export');
+        return;
+      }
+    }
+
     const exportItems = forceAll ? ideas : getIdeasToExport();
     if (exportItems.length === 0) {
       showToast('No business ideas available to export', 'error');

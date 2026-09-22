@@ -134,8 +134,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSubscription({ plan: 'starter', status: 'inactive' });
   };
 
-  // True only when subscription.plan === "pro" AND subscription.status === "active"
-  const isPro = (subscription.plan === 'pro' || subscription.plan === 'enterprise') && subscription.status === 'active';
+  // True when subscription plan is pro, enterprise, or team and status is active
+  const isPro = (subscription.plan === 'pro' || subscription.plan === 'enterprise' || subscription.plan === 'team') && subscription.status === 'active';
 
   return (
     <AuthContext.Provider

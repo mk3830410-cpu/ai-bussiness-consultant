@@ -21,6 +21,13 @@ export type AnalyticsEventType =
   | 'launch_completed'
   | 'ai_advisor_used'
   | 'upgrade_clicked'
+  | 'view_pricing'
+  | 'upgrade_modal_opened'
+  | 'upgrade_cta_clicked'
+  | 'plan_selected'
+  | 'checkout_started'
+  | 'checkout_succeeded'
+  | 'checkout_failed'
   | 'subscription_started'
   | 'subscription_activated'
   | 'subscription_cancelled'
@@ -88,3 +95,41 @@ export const trackEvent = (action: string, category: string, label?: string, val
     value,
   });
 };
+
+// Conversion funnel tracking helpers
+export const trackViewPricing = (source: string = 'app'): void => {
+  trackProductEvent('view_pricing', { source, category: 'monetization' });
+};
+
+export const trackUpgradeModalOpened = (featureName: string, source?: string): void => {
+  trackProductEvent('upgrade_modal_opened', { 
+    label: featureName, 
+    source: source || 'feature_gate', 
+    category: 'monetization' 
+  });
+};
+
+export const trackUpgradeCtaClicked = (featureName: string, plan: string = 'pro'): void => {
+  trackProductEvent('upgrade_cta_clicked', { 
+    label: featureName, 
+    plan, 
+    category: 'monetization' 
+  });
+};
+
+export const trackPlanSelected = (plan: string): void => {
+  trackProductEvent('plan_selected', { plan, category: 'monetization' });
+};
+
+export const trackCheckoutStarted = (plan: string): void => {
+  trackProductEvent('checkout_started', { plan, category: 'monetization' });
+};
+
+export const trackCheckoutSucceeded = (plan: string): void => {
+  trackProductEvent('checkout_succeeded', { plan, category: 'monetization' });
+};
+
+export const trackCheckoutFailed = (plan: string, reason?: string): void => {
+  trackProductEvent('checkout_failed', { plan, label: reason, category: 'monetization' });
+};
+

@@ -21,7 +21,7 @@ export interface AuthUser {
   }>;
 }
 
-export type SubscriptionTier = 'free' | 'starter' | 'pro' | 'enterprise' | null;
+export type SubscriptionTier = 'free' | 'starter' | 'pro' | 'team' | 'enterprise' | null;
 
 export interface UserProfileData {
   uid: string;
@@ -30,7 +30,7 @@ export interface UserProfileData {
   photoURL: string | null;
   emailVerified: boolean;
   provider: string;
-  subscriptionPlan: 'free' | 'starter' | 'pro' | 'enterprise';
+  subscriptionPlan: 'free' | 'starter' | 'pro' | 'team' | 'enterprise';
   role: string;
   tier?: string;
   onboardingCompleted: boolean;
@@ -40,7 +40,7 @@ export interface UserProfileData {
 }
 
 export interface UserSubscription {
-  plan: 'free' | 'starter' | 'pro' | 'enterprise';
+  plan: 'free' | 'starter' | 'pro' | 'team' | 'enterprise';
   status: 'active' | 'pending' | 'halted' | 'cancelled' | 'completed' | 'inactive';
   razorpaySubscriptionId?: string;
   razorpayPlanId?: string;
