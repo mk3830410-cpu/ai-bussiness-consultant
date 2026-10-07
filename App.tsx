@@ -1255,6 +1255,7 @@ const AppContent: React.FC = () => {
                 isProcessing={isProcessingPro}
                 onGetPro={handleGetProSubscription}
                 onGetTeamScale={handleGetTeamScale}
+                onOpenLogin={handleOpenLogin}
               />
             </div>
           )}

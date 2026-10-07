@@ -46,7 +46,7 @@ import {
   BusinessMemory,
   FounderGoal
 } from '../types';
-import { UserUsage } from '../subscriptionConfig';
+import { UserUsage, isFounderProActive, isTeamScaleActive } from '../subscriptionConfig';
 import { calculateStartupReadiness, calculateBusinessHealthBreakdown } from '../services/readinessService';
 import { calculateNextBestAction, calculateTodayPriorities } from '../services/nextBestActionService';
 import { calculateLaunchProgress } from '../services/launchTaskService';
@@ -128,6 +128,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     if (hour < 18) return 'Good afternoon';
     return 'Good evening';
   }, []);
+
+  const isProActive = isFounderProActive(subscription);
+  const isTeamActive = isTeamScaleActive(subscription);
 
   const latestStrategy = recentStrategies[0] || null;
 
@@ -252,6 +255,28 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 <span>Goal: <strong className="text-white">{FOUNDER_GOAL_LABELS[memory.goal] || 'Launch in 30 Days'}</strong></span>
               </span>
 
+              {/* Plan Status Chip */}
+              <div 
+                className={`px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${
+                  isTeamActive
+                    ? 'bg-purple-950/60 border-purple-500/40 text-purple-300'
+                    : isProActive
+                    ? 'bg-indigo-950/60 border-indigo-500/40 text-indigo-300'
+                    : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                }`}
+              >
+                <ShieldCheck className={`w-3.5 h-3.5 ${isTeamActive ? 'text-purple-400' : isProActive ? 'text-indigo-400' : 'text-slate-400'}`} />
+                <span>
+                  {isTeamActive ? (
+                    <>Plan: <strong className="text-white">Team Scale</strong> <span className="text-[10px] bg-purple-500/30 text-purple-200 font-bold px-1.5 py-0.5 rounded ml-1">Active</span></>
+                  ) : isProActive ? (
+                    <>Plan: <strong className="text-white">Founder Pro</strong> <span className="text-[10px] bg-indigo-500/30 text-indigo-200 font-bold px-1.5 py-0.5 rounded ml-1">Active</span></>
+                  ) : (
+                    <>Plan: <strong className="text-white">Starter</strong> <span className="text-[10px] bg-slate-700/80 text-slate-300 font-medium px-1.5 py-0.5 rounded ml-1">Free Plan</span></>
+                  )}
+                </span>
+              </div>
+
               <button
                 onClick={() => setShowMemoryModal(true)}
                 className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold ml-1 transition-colors"
@@ -265,6 +290,36 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
           {/* Quick Action Buttons on Top Banner */}
           <div className="flex flex-wrap items-center gap-3">
+            {/* Plan Action Button */}
+            {isTeamActive ? (
+              <a
+                href="mailto:stratiq.support@gmail.com?subject=StratIQ%20Team%20Scale%20Inquiry"
+                className="px-3.5 py-2.5 bg-purple-950/40 hover:bg-purple-900/60 text-purple-300 hover:text-white border border-purple-500/40 font-semibold rounded-xl text-xs transition-all duration-200 flex items-center gap-2"
+                title="Contact sales for workspace scaling or team questions"
+              >
+                <Users className="w-3.5 h-3.5 text-purple-400" />
+                <span>Contact Sales</span>
+              </a>
+            ) : isProActive ? (
+              <button
+                onClick={() => onNavigateTab ? onNavigateTab('pricing') : (onUpgradePro && onUpgradePro())}
+                className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold rounded-xl text-xs transition-all duration-200 border border-slate-700 flex items-center gap-2"
+                title="Manage Founder Pro plan and billing"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Manage Subscription</span>
+              </button>
+            ) : (
+              <button
+                onClick={onUpgradePro}
+                className="px-3.5 py-2.5 bg-gradient-to-r from-amber-500/20 to-indigo-500/20 hover:from-amber-500/30 hover:to-indigo-500/30 text-amber-200 hover:text-white border border-amber-500/40 font-bold rounded-xl text-xs transition-all duration-200 flex items-center gap-2 shadow-sm"
+                title="Upgrade to Founder Pro for unlimited strategies and full builders"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                <span>Upgrade to Founder Pro</span>
+              </button>
+            )}
+
             {onOpenBuildBusiness && (
               <button
                 onClick={() => onOpenBuildBusiness()}

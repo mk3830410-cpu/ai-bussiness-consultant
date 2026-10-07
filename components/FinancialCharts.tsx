@@ -4,17 +4,18 @@ import {
   ComposedChart,
   BarChart,
   LineChart,
+  AreaChart,
   Bar,
   Line,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
-  Area,
 } from 'recharts';
 import { FinancialProjection } from '../types';
-import { TrendingUp, DollarSign, Wallet, Percent, BarChart3, LineChart as LineChartIcon, Copy, Check } from 'lucide-react';
+import { TrendingUp, DollarSign, Wallet, Percent, BarChart3, LineChart as LineChartIcon, Copy, Check, Activity } from 'lucide-react';
 import { useToast } from './Toast';
 
 interface FinancialChartsProps {
@@ -62,7 +63,7 @@ export function formatCurrency(amount: number): string {
 }
 
 export const FinancialCharts: React.FC<FinancialChartsProps> = ({ projections }) => {
-  const [chartView, setChartView] = useState<'composed' | 'bars' | 'growth'>('composed');
+  const [chartView, setChartView] = useState<'composed' | 'revenue-growth' | 'bars' | 'growth'>('revenue-growth');
   const [hasCopied, setHasCopied] = useState(false);
   const { showToast } = useToast();
 
@@ -193,42 +194,54 @@ export const FinancialCharts: React.FC<FinancialChartsProps> = ({ projections })
 
       {/* Chart Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-gray-900/60 p-2.5 rounded-xl border border-gray-700/60">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            id="view-revenue-growth-chart"
+            onClick={() => setChartView('revenue-growth')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              chartView === 'revenue-growth'
+                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-950'
+                : 'text-gray-300 hover:text-white hover:bg-gray-800'
+            }`}
+          >
+            <TrendingUp size={14} className={chartView === 'revenue-growth' ? 'text-emerald-200' : 'text-emerald-400'} />
+            Revenue Growth Curve
+          </button>
           <button
             id="view-composed-chart"
             onClick={() => setChartView('composed')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               chartView === 'composed'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-gray-300 hover:text-white hover:bg-gray-800'
             }`}
           >
             <BarChart3 size={14} />
-            Revenue, Expenses & Growth
+            Revenue vs Costs
           </button>
           <button
             id="view-bars-chart"
             onClick={() => setChartView('bars')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               chartView === 'bars'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-gray-300 hover:text-white hover:bg-gray-800'
             }`}
           >
-            <BarChart3 size={14} />
-            Bar Comparison
+            <Activity size={14} />
+            Margin Breakdown
           </button>
           <button
             id="view-growth-chart"
             onClick={() => setChartView('growth')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               chartView === 'growth'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-gray-300 hover:text-white hover:bg-gray-800'
             }`}
           >
             <LineChartIcon size={14} />
-            Growth Trajectory %
+            YoY Growth %
           </button>
         </div>
 
@@ -247,7 +260,59 @@ export const FinancialCharts: React.FC<FinancialChartsProps> = ({ projections })
       <div className="p-4 bg-gray-900/90 rounded-2xl border border-gray-700/80 shadow-inner">
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            {chartView === 'composed' ? (
+            {chartView === 'revenue-growth' ? (
+              <AreaChart data={chartData} margin={{ top: 15, right: 20, left: 10, bottom: 5 }}>
+                <defs>
+                  <linearGradient id="revenueGrowthGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.5} />
+                    <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="profitGrowthGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#6366F1" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                <XAxis dataKey="year" stroke="#9CA3AF" tick={{ fill: '#9CA3AF', fontSize: 12 }} />
+                <YAxis
+                  stroke="#9CA3AF"
+                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
+                  tickFormatter={(val) => formatCurrency(val)}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Legend
+                  wrapperStyle={{ paddingTop: '10px' }}
+                  formatter={(val) => <span className="text-xs text-gray-300 capitalize">{val}</span>}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  name="Projected Revenue"
+                  stroke="#10B981"
+                  strokeWidth={3}
+                  fillOpacity={1}
+                  fill="url(#revenueGrowthGradient)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="profit"
+                  name="Net Profit"
+                  stroke="#6366F1"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  fillOpacity={1}
+                  fill="url(#profitGrowthGradient)"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="#34D399"
+                  strokeWidth={0}
+                  dot={{ fill: '#10B981', r: 5, strokeWidth: 2, stroke: '#111827' }}
+                  activeDot={{ r: 7, stroke: '#FFFFFF', strokeWidth: 2 }}
+                />
+              </AreaChart>
+            ) : chartView === 'composed' ? (
               <ComposedChart data={chartData} margin={{ top: 15, right: 20, left: 10, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
                 <XAxis dataKey="year" stroke="#9CA3AF" tick={{ fill: '#9CA3AF', fontSize: 12 }} />

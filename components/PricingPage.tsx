@@ -12,6 +12,7 @@ import {
   HelpCircle
 } from 'lucide-react';
 import { SubscriptionTier, UserSubscription } from '../types';
+import { useAuth } from '../services/AuthContext';
 import { 
   PLAN_CONFIGS, 
   PLAN_COMPARISON_ROWS, 
@@ -25,6 +26,7 @@ interface PricingPageProps {
   isProcessing?: boolean;
   onGetPro?: () => void;
   onGetTeamScale?: () => void;
+  onOpenLogin?: () => void;
 }
 
 const PricingPage: React.FC<PricingPageProps> = ({ 
@@ -32,10 +34,12 @@ const PricingPage: React.FC<PricingPageProps> = ({
   subscription,
   isProcessing = false,
   onGetPro,
+  onOpenLogin,
 }) => {
+  const { user } = useAuth();
   const isProActive = isFounderProActive(subscription);
   const isTeamActive = isTeamScaleActive(subscription);
-  const isStarterActive = !isProActive && !isTeamActive;
+  const isStarterActive = !!user && !isProActive && !isTeamActive;
 
   const isProPending = subscription?.plan === 'pro' && subscription?.status === 'pending';
   const isHalted = subscription?.status === 'halted';
@@ -55,6 +59,12 @@ const PricingPage: React.FC<PricingPageProps> = ({
     proButtonText = 'Manage Subscription';
   } else if (isHalted) {
     proButtonText = 'Fix Payment';
+  } else if (isTeamActive) {
+    proButtonText = 'Included in Team';
+    isProDisabled = true;
+  } else {
+    proButtonText = 'Start Founder Pro';
+    isProDisabled = false;
   }
 
   // Team Scale button text and state
@@ -62,8 +72,20 @@ const PricingPage: React.FC<PricingPageProps> = ({
   const isTeamDisabled = isTeamActive;
 
   // Starter button text and state
-  const starterButtonText = isStarterActive ? 'Current Plan' : 'Free Tier';
-  const isStarterDisabled = isStarterActive || isProActive || isTeamActive;
+  let starterButtonText = 'Get Started Free';
+  let isStarterDisabled = false;
+
+  if (!user) {
+    starterButtonText = 'Get Started Free';
+    isStarterDisabled = false;
+  } else if (isStarterActive) {
+    starterButtonText = 'Current Plan';
+    isStarterDisabled = true;
+  } else {
+    // Active Pro or Active Team
+    starterButtonText = 'Free Tier';
+    isStarterDisabled = true;
+  }
 
   const starterPlan = PLAN_CONFIGS.starter;
   const proPlan = PLAN_CONFIGS.pro;
@@ -71,6 +93,10 @@ const PricingPage: React.FC<PricingPageProps> = ({
 
   const handleProClick = () => {
     if (isProDisabled) return;
+    if (!user) {
+      if (onOpenLogin) onOpenLogin();
+      return;
+    }
     if (onGetPro) {
       onGetPro();
     } else {
@@ -85,6 +111,10 @@ const PricingPage: React.FC<PricingPageProps> = ({
 
   const handleStarterClick = () => {
     if (isStarterDisabled) return;
+    if (!user) {
+      if (onOpenLogin) onOpenLogin();
+      return;
+    }
     onSelectPlan('starter');
   };
 
