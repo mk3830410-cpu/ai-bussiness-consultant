@@ -13,11 +13,13 @@ import { exportFinancialProjectionsCsv } from '../services/financialExport';
 import { downloadStrategyMarkdown, copyStrategyMarkdownToClipboard } from '../services/markdownExportService';
 import { SWOTQuadrantGrid } from './SWOTQuadrantGrid';
 import { SWOTAnalysisSection } from './SWOTAnalysisSection';
+import { SWOTAnalysis } from './SWOTAnalysis';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { BusinessScoreCard } from './BusinessScoreCard';
 import { PitchDeckCarousel } from './PitchDeckCarousel';
 import { BudgetCalculator } from './BudgetCalculator';
 import { MilestoneTimelineWidget } from './MilestoneTimelineWidget';
+import { StrategyRoadmap } from './StrategyRoadmap';
 import { CompetitorBubbleChart } from './CompetitorBubbleChart';
 import { WizardData } from '../types';
 import { ShieldAlert, ListOrdered, Coins, Users2, Printer, Layers, Compass, FileCode, Calculator, Calendar, ArrowLeft, Rocket } from 'lucide-react';
@@ -133,7 +135,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = (props) => {
         { id: 'pricingModels', title: 'Pricing Models', icon: <ShoppingCart size={16}/> },
         { id: 'monetizationPlan', title: 'Monetization Plan', icon: <DollarSign size={16}/> },
         { id: 'budgetCalculator', title: 'Startup Budget Breakdown', icon: <Calculator size={16}/> },
-        { id: 'milestoneTimeline', title: 'Milestone Roadmap', icon: <Calendar size={16}/> },
+        { id: 'milestoneTimeline', title: 'Strategy Roadmap & Milestones', icon: <Calendar size={16}/> },
         { id: 'pitchDeck', title: 'Pitch Deck Outline', icon: <Briefcase size={16}/> },
         { id: 'legalInsights', title: 'Legal Insights', icon: <Shield size={16}/> },
   ], []);
@@ -590,7 +592,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = (props) => {
               }`}
             >
               <Calendar size={16} />
-              <span>Milestone Roadmap</span>
+              <span>Strategy Roadmap</span>
             </button>
           </div>
         </div>
@@ -632,7 +634,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = (props) => {
                 <span>Back to Strategy Blueprint</span>
               </button>
             </div>
-            <MilestoneTimelineWidget
+            <StrategyRoadmap
               strategy={props.analysisResult as StrategyResponse}
               businessStage={props.wizardData?.stage || 'Early Stage'}
               timelineGoal={props.wizardData?.timeline || '3 - 6 Months'}
@@ -943,9 +945,9 @@ const DeepDiveResults: React.FC<DeepDiveProps> = ({ strategy, logoImageUrl, isLo
                 showToast('SWOT analysis copied to clipboard!', 'success', 'copy');
             }}
         >
-            <SWOTAnalysisSection 
+            <SWOTAnalysis 
+                strategy={strategy}
                 swot={strategy.marketAnalysis?.swot} 
-                strategy={strategy} 
                 isPrintable={isPrintable} 
             />
         </AccordionSection>
@@ -1342,15 +1344,14 @@ const DeepDiveResults: React.FC<DeepDiveProps> = ({ strategy, logoImageUrl, isLo
                 </div>
               )}
 
-              {!isPrintable && (
-                <div className="pt-4 border-t border-gray-800">
-                  <MilestoneTimelineWidget 
-                    strategy={strategy}
-                    businessStage={wizardData?.stage || 'Early Stage'}
-                    timelineGoal={wizardData?.timeline || '3 - 6 Months'}
-                  />
-                </div>
-              )}
+              <div className="pt-4 border-t border-gray-800">
+                <StrategyRoadmap 
+                  strategy={strategy}
+                  businessStage={wizardData?.stage || 'Early Stage'}
+                  timelineGoal={wizardData?.timeline || '3 - 6 Months'}
+                  isPrintable={isPrintable}
+                />
+              </div>
             </div>
           </AccordionSection>
         )}
