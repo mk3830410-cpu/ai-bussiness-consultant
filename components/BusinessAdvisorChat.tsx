@@ -1,24 +1,31 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Send, 
-  Sparkles, 
-  Bot, 
-  User, 
-  RotateCcw, 
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import {
+  Send,
+  Sparkles,
+  Bot,
+  User,
+  RotateCcw,
   Briefcase,
   Cloud,
   Lock,
-  Zap 
+  Zap,
+  Square,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
-import { ChatMessage, SavedStrategy, AnalysisResult, UserSubscription, BuildMyBusinessRoadmap, LaunchTask, BusinessMemory } from '../types';
-import { askBusinessAdvisor } from '../services/geminiService';
+import {
+  ChatMessage,
+  SavedStrategy,
+  AnalysisResult,
+  UserSubscription,
+  BuildMyBusinessRoadmap,
+  LaunchTask,
+  BusinessMemory,
+} from '../types';
+import { askBusinessAdvisorStream } from '../services/geminiService';
 import { auth } from '../services/authService';
-import { 
-  fetchChatHistory, 
-  saveChatMessage, 
-  clearChatHistory 
-} from '../services/firestoreService';
-import { UserUsage, isFounderProActive, isTeamScaleActive } from '../subscriptionConfig';
+import { fetchChatHistory, saveChatMessage, clearChatHistory } from '../services/firestoreService';
+import { PLAN_CONFIGS, UserUsage, isFounderProActive, isTeamScaleActive } from '../subscriptionConfig';
 import { recordAdvisorMessage } from '../services/usageService';
 
 interface BusinessAdvisorChatProps {
@@ -48,81 +55,86 @@ export const BusinessAdvisorChat: React.FC<BusinessAdvisorChatProps> = ({
   initialPrompt,
   roadmap,
   launchTasks,
-  businessMemory
+  businessMemory,
 }) => {
   const isPaidActive = isFounderProActive(subscription) || isTeamScaleActive(subscription);
-  const advisorMessagesCount = usage?.advisorMessagesCount || 0;
-  const STARTER_ADVISOR_LIMIT = 10;
-  const isStarterLimitReached = !isPaidActive && advisorMessagesCount >= STARTER_ADVISOR_LIMIT;
+  const starterLimit = PLAN_CONFIGS.starter.limits.maxAdvisorMessagesPerMonth;
+  const [localUsageCount, setLocalUsageCount] = useState<number>(usage?.advisorMessagesCount || 0);
 
-  const activeName = currentStrategy?.businessName || businessName || 'Your Startup';
-  const activeIndustry = currentStrategy?.industry || industry || 'Technology & Services';
-  const activeIdea = currentStrategy?.inputs?.businessIdea || currentStrategy?.inputs?.userInput || businessIdea || '';
-  const activeScore = currentStrategy?.score || 82;
+  useEffect(() => {
+    setLocalUsageCount(usage?.advisorMessagesCount || 0);
+  }, [usage?.advisorMessagesCount]);
+
+  const isStarterLimitReached = !isPaidActive && localUsageCount >= starterLimit;
+
+  const activeName = currentStrategy?.businessName || businessName || businessMemory?.businessName || 'Your Startup';
+  const activeIndustry = currentStrategy?.industry || industry || businessMemory?.market || 'Technology & Services';
+  const activeIdea =
+    currentStrategy?.inputs?.businessIdea ||
+    currentStrategy?.inputs?.userInput ||
+    businessIdea ||
+    businessMemory?.businessIdea ||
+    '';
+  const activeScore = currentStrategy?.score || 0;
   const currentUid = auth.currentUser?.uid;
   const chatId = currentStrategy?.id || 'main';
 
   const quickPrompts = [
-    "How do I get my first 100 customers?",
-    "What should I charge for this product?",
-    "How can I beat my strongest competitors?",
-    "Create a step-by-step marketing launch plan",
-    "What are my biggest execution risks?",
-    "What exact tasks should I accomplish this week?",
+    'How do I get my first 100 customers?',
+    'What should I charge for this product?',
+    'How can I beat my strongest competitors?',
+    'Create a step-by-step marketing launch plan',
+    'What are my biggest execution risks?',
+    'What exact tasks should I accomplish this week?',
   ];
 
-  const initialMessage: ChatMessage = {
-    id: 'msg_welcome',
-    role: 'assistant',
-    content: `Hello! I'm **StratIQ**, your AI co-founder and venture advisor. 
-
-I'm currently primed with context on **${activeName}** (${activeIndustry}). Ask me anything about customer acquisition, pricing psychology, growth loops, investor pitches, or risk mitigation.
-
-Select a quick topic below or type your strategic question:`,
-    timestamp: Date.now(),
-  };
+  const initialMessage: ChatMessage = useMemo(
+    () => ({
+      id: 'msg_welcome',
+      role: 'assistant',
+      content: `Hello! I'm **StratIQ**, your AI co-founder and venture advisor.\n\nI'm grounded in context for **${activeName}** (${activeIndustry}). Ask me anything about customer acquisition, pricing psychology, growth loops, investor pitches, or execution priorities.`,
+      timestamp: Date.now(),
+    }),
+    [activeName, activeIndustry]
+  );
 
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage]);
   const [input, setInput] = useState(initialPrompt || '');
-  const [isTyping, setIsTyping] = useState(false);
-  const [isSyncingWithFirestore, setIsSyncingWithFirestore] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [streamError, setStreamError] = useState<{ message: string; retryQuery: string } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (initialPrompt) {
-      setInput(initialPrompt);
-    }
+    if (initialPrompt) setInput(initialPrompt);
   }, [initialPrompt]);
 
-  const scrollToBottom = () => {
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, [messages, isStreaming]);
 
-  // Load chat history from Firestore
   useEffect(() => {
     let isMounted = true;
     async function loadChat() {
       if (currentUid) {
-        setIsSyncingWithFirestore(true);
         try {
-          const history = await fetchChatHistory(currentUid, chatId);
+          const history = await fetchChatHistory(chatId);
           if (isMounted && history && history.length > 0) {
-            setMessages(history.map(h => ({
-              id: h.id,
-              role: h.role,
-              content: h.content,
-              timestamp: h.timestamp,
-            })));
-            setIsSyncingWithFirestore(false);
+            setMessages(
+              history.map((h) => ({
+                id: h.id,
+                role: h.role,
+                content: h.content,
+                timestamp: h.timestamp,
+              }))
+            );
             return;
           }
         } catch (e) {
           console.warn('Could not load chat history from Firestore:', e);
         }
-        setIsSyncingWithFirestore(false);
       }
 
-      // Local fallback
       try {
         const saved = localStorage.getItem(`stratiq_chat_${activeName.replace(/\s+/g, '_')}`);
         if (saved && isMounted) {
@@ -132,105 +144,167 @@ Select a quick topic below or type your strategic question:`,
     }
 
     loadChat();
-
     return () => {
       isMounted = false;
+      abortRef.current?.abort();
     };
   }, [currentUid, chatId, activeName]);
 
   useEffect(() => {
-    scrollToBottom();
     try {
       localStorage.setItem(`stratiq_chat_${activeName.replace(/\s+/g, '_')}`, JSON.stringify(messages));
     } catch {}
   }, [messages, activeName]);
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const query = (textToSend || input).trim();
-    if (!query || isTyping) return;
+  const buildMemorySummary = () => {
+    if (!businessMemory) return '';
+    return [
+      businessMemory.goal ? `Goal: ${businessMemory.goal}` : '',
+      businessMemory.positioning ? `Positioning: ${businessMemory.positioning}` : '',
+      businessMemory.pricing ? `Pricing: ${businessMemory.pricing}` : '',
+      businessMemory.currentTopPriority ? `Top Priority: ${businessMemory.currentTopPriority}` : '',
+      roadmap?.activeStageId ? `Current Build Stage: ${roadmap.activeStageId}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+  };
+
+  const buildOpenTasksSummary = () => {
+    if (!launchTasks || launchTasks.length === 0) return '';
+    return launchTasks
+      .filter((t) => t.status !== 'completed')
+      .slice(0, 5)
+      .map((t) => `${t.title} (${t.priority})`)
+      .join('; ');
+  };
+
+  const handleStopStreaming = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsStreaming(false);
+  };
+
+  const handleSendMessage = async (textToSend?: string, isRetry = false) => {
+    const query = (textToSend ?? input).trim();
+    if (!query || isStreaming) return;
 
     if (isStarterLimitReached) {
       onUpgradePro?.();
       return;
     }
 
-    const userMsg: ChatMessage = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: query,
-      timestamp: Date.now(),
-    };
+    setStreamError(null);
+    const assistantMsgId = `ai_${Date.now()}`;
+    const historySnapshot = messages
+      .filter((m) => m.id !== 'msg_welcome' && m.content.trim())
+      .map((m) => ({ role: m.role, content: m.content }));
 
-    setMessages(prev => [...prev, userMsg]);
-    if (!textToSend) setInput('');
-    setIsTyping(true);
-
-    // Save user message to Firestore
-    if (currentUid) {
-      saveChatMessage(currentUid, chatId, 'user', query).catch(err => 
-        console.warn('Could not save user message to Firestore:', err)
-      );
+    if (!isRetry) {
+      const userMsg: ChatMessage = {
+        id: `usr_${Date.now()}`,
+        role: 'user',
+        content: query,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      if (!textToSend) setInput('');
+      if (currentUid) {
+        saveChatMessage(chatId, userMsg).catch((err) =>
+          console.warn('Could not save user message:', err)
+        );
+      }
     }
 
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantMsgId, role: 'assistant', content: '', timestamp: Date.now() },
+    ]);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setIsStreaming(true);
+
     try {
-      const historyForApi = messages.map(m => ({ role: m.role, content: m.content }));
-      
-      const response = await askBusinessAdvisor(
+      const result = await askBusinessAdvisorStream(
         query,
         {
           name: activeName,
           industry: activeIndustry,
           idea: activeIdea,
-          stage: currentStrategy?.stage || 'Validation',
-          targetMarket: currentStrategy?.targetMarket,
-          score: activeScore,
+          stage: currentStrategy?.stage || businessMemory?.stage || 'Validation',
+          targetMarket: currentStrategy?.targetMarket || businessMemory?.targetCustomer,
+          score: activeScore || undefined,
           strategy: activeAnalysisResult || currentStrategy?.result,
+          memorySummary: buildMemorySummary(),
+          openTasksSummary: buildOpenTasksSummary(),
         },
-        historyForApi
+        historySnapshot,
+        {
+          signal: controller.signal,
+          onDelta: (_delta, fullText) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantMsgId ? { ...m, content: fullText } : m))
+            );
+          },
+        }
       );
 
-      const aiMsg: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: response,
-        timestamp: Date.now(),
-      };
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantMsgId ? { ...m, content: result.content } : m))
+      );
 
-      setMessages(prev => [...prev, aiMsg]);
-
-      // Save assistant message to Firestore
       if (currentUid) {
-        saveChatMessage(currentUid, chatId, 'assistant', response).catch(err => 
-          console.warn('Could not save AI message to Firestore:', err)
-        );
+        saveChatMessage(chatId, {
+          id: assistantMsgId,
+          role: 'assistant',
+          content: result.content,
+          timestamp: Date.now(),
+        }).catch((err) => console.warn('Could not save AI message:', err));
       }
 
-      // Record advisor message usage count
-      recordAdvisorMessage().catch(err => {
-        console.warn('Could not record advisor message usage:', err);
-      });
+      if (result.usage) {
+        setLocalUsageCount(result.usage.advisorMessagesCount);
+      } else {
+        setLocalUsageCount((prev) => prev + 1);
+        recordAdvisorMessage().catch((err) => {
+          console.warn('Could not record advisor message usage:', err);
+        });
+      }
     } catch (err: any) {
-      const errorMsg: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: "I encountered a minor glitch while processing that strategic advice. Let me know what specific dimension you'd like to dive into.",
-        timestamp: Date.now(),
-      };
-      setMessages(prev => [...prev, errorMsg]);
+      if (err?.name === 'AbortError') {
+        setMessages((prev) =>
+          prev.filter((m) => !(m.id === assistantMsgId && !m.content.trim()))
+        );
+        return;
+      }
+
+      setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
+
+      if (err?.statusCode === 403 && err?.code === 'LIMIT_REACHED') {
+        setLocalUsageCount(starterLimit);
+        onUpgradePro?.();
+      } else {
+        setStreamError({
+          message: err?.message || 'Unable to reach the live AI Advisor right now. Please try again.',
+          retryQuery: query,
+        });
+      }
     } finally {
-      setIsTyping(false);
+      abortRef.current = null;
+      setIsStreaming(false);
     }
   };
 
   const handleResetChat = async () => {
+    handleStopStreaming();
+    setStreamError(null);
     setMessages([initialMessage]);
     try {
       localStorage.removeItem(`stratiq_chat_${activeName.replace(/\s+/g, '_')}`);
     } catch {}
-
     if (currentUid) {
       try {
-        await clearChatHistory(currentUid, chatId);
+        await clearChatHistory(chatId);
       } catch (e) {
         console.warn('Could not clear Firestore chat:', e);
       }
@@ -238,44 +312,45 @@ Select a quick topic below or type your strategic question:`,
   };
 
   return (
-    <div className="flex flex-col h-[700px] max-h-[82vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    <div className="flex flex-col h-[700px] max-h-[82vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg dark:shadow-2xl overflow-hidden">
       {/* Header */}
-      <div className="px-6 py-4 bg-slate-850 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+      <div className="px-6 py-4 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shrink-0">
             <Bot className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-bold text-white text-base">StratIQ Business Advisor</h3>
-              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium border border-emerald-500/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                Active Context
-              </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base whitespace-nowrap">
+                StratIQ Business Advisor
+              </h3>
+              <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">·</span>
               {isPaidActive ? (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
-                  <Zap size={11} className="text-amber-400" /> Priority 24/7 Support
+                <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                  <Zap size={12} /> Priority 24/7
                 </span>
               ) : (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold border border-slate-700">
-                  Starter ({advisorMessagesCount}/{STARTER_ADVISOR_LIMIT} messages)
+                <span className="hidden sm:inline text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  {localUsageCount}/{starterLimit} this month
                 </span>
               )}
               {currentUid && (
-                <span className="hidden md:inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium">
-                  <Cloud size={11} className="text-indigo-400" /> Synced
+                <span className="hidden md:inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  · <Cloud size={12} /> Synced
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 flex items-center gap-1.5 truncate max-w-md">
-              <Briefcase className="w-3 h-3 text-indigo-400 shrink-0" />
-              <span>{activeName}</span>
-              <span>•</span>
-              <span className="text-slate-300">{activeIndustry}</span>
-              {activeScore && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 truncate max-w-md">
+              <Briefcase className="w-3 h-3 text-indigo-500 dark:text-indigo-400 shrink-0" />
+              <span className="truncate">{activeName}</span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{activeIndustry}</span>
+              {activeScore > 0 && (
                 <>
-                  <span>•</span>
-                  <span className="text-indigo-400 font-semibold">Score {activeScore}/100</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-indigo-600 dark:text-indigo-400 font-mono tabular-nums font-medium shrink-0">
+                    {activeScore}/100
+                  </span>
                 </>
               )}
             </p>
@@ -283,8 +358,9 @@ Select a quick topic below or type your strategic question:`,
         </div>
 
         <button
+          type="button"
           onClick={handleResetChat}
-          className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors text-xs flex items-center gap-1"
+          className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-colors text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
           title="Reset chat history"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -294,44 +370,60 @@ Select a quick topic below or type your strategic question:`,
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex items-start gap-3 ${
-              msg.role === 'user' ? 'flex-row-reverse' : ''
-            }`}
-          >
+        {messages.map((msg) => {
+          const isEmptyStreaming = isStreaming && msg.role === 'assistant' && !msg.content;
+          return (
             <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                msg.role === 'user'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-800 text-indigo-400 border border-slate-700'
-              }`}
+              key={msg.id}
+              className={`flex items-start gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
             >
-              {msg.role === 'user' ? <User size={16} /> : <Bot size={16} />}
-            </div>
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  msg.role === 'user'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {msg.role === 'user' ? <User size={16} /> : <Bot size={16} />}
+              </div>
 
-            <div
-              className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                msg.role === 'user'
-                  ? 'bg-indigo-600 text-white shadow-md'
-                  : 'bg-slate-800/80 border border-slate-700/80 text-slate-200'
-              }`}
+              <div
+                className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  msg.role === 'user'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {isEmptyStreaming ? (
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 py-0.5">
+                    <span className="inline-block w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+                    <span>Thinking through {activeName}...</span>
+                  </div>
+                ) : (
+                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {streamError && (
+          <div className="flex items-start justify-between gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle size={16} className="shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Live AI response failed</p>
+                <p className="mt-0.5 opacity-90">{streamError.message}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSendMessage(streamError.retryQuery, true)}
+              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
             >
-              <div className="whitespace-pre-wrap">{msg.content}</div>
-            </div>
-          </div>
-        ))}
-
-        {isTyping && (
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 text-indigo-400 border border-slate-700 flex items-center justify-center shrink-0">
-              <Bot size={16} />
-            </div>
-            <div className="bg-slate-800/80 border border-slate-700/80 text-slate-400 rounded-2xl px-4 py-3 text-xs flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-              <span>Analyzing market data & drafting advisory insights...</span>
-            </div>
+              <RefreshCw size={12} />
+              <span>Retry</span>
+            </button>
           </div>
         )}
 
@@ -339,16 +431,17 @@ Select a quick topic below or type your strategic question:`,
       </div>
 
       {/* Quick Prompts */}
-      <div className="px-6 py-2 bg-slate-950/40 border-t border-slate-800 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
-        <span className="text-slate-500 shrink-0 flex items-center gap-1 font-medium">
-          <Sparkles size={12} className="text-amber-400" /> Prompts:
+      <div className="px-6 py-2.5 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
+        <span className="text-slate-500 shrink-0 flex items-center gap-1 font-medium whitespace-nowrap">
+          <Sparkles size={12} className="text-indigo-500 dark:text-indigo-400" /> Prompts:
         </span>
         {quickPrompts.map((prompt, idx) => (
           <button
             key={idx}
+            type="button"
             onClick={() => handleSendMessage(prompt)}
-            disabled={isTyping}
-            className="px-3 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white whitespace-nowrap transition disabled:opacity-50"
+            disabled={isStreaming}
+            className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 whitespace-nowrap transition disabled:opacity-50 shrink-0"
           >
             {prompt}
           </button>
@@ -357,26 +450,26 @@ Select a quick topic below or type your strategic question:`,
 
       {/* Input Form or Limit Reached Banner */}
       {isStarterLimitReached ? (
-        <div className="p-5 bg-gradient-to-r from-indigo-950/80 via-slate-900 to-purple-950/80 border-t border-indigo-500/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-5 bg-slate-50 dark:bg-slate-950 border-t border-indigo-200 dark:border-indigo-500/40 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-center sm:text-left">
-            <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-500/40 text-amber-300 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-400/20 border border-amber-300 dark:border-amber-500/40 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Lock size={18} />
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-bold text-white">
-                Monthly Starter Message Limit Reached ({STARTER_ADVISOR_LIMIT}/{STARTER_ADVISOR_LIMIT})
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                Monthly Starter Message Limit Reached ({starterLimit}/{starterLimit})
               </p>
-              <p className="text-[11px] sm:text-xs text-slate-400">
-                Upgrade to Founder Pro for priority 24/7 AI Advisor support and unlimited strategic conversations.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Upgrade to Founder Pro for priority 24/7 AI Advisor support and unlimited conversations.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onUpgradePro}
-            className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold rounded-xl text-xs shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5 shrink-0 transition-transform transform hover:scale-105"
+            className="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <Zap size={14} className="text-amber-300" />
+            <Zap size={14} />
             <span>Upgrade to Founder Pro — $29/mo</span>
           </button>
         </div>
@@ -386,23 +479,37 @@ Select a quick topic below or type your strategic question:`,
             e.preventDefault();
             handleSendMessage();
           }}
-          className="p-4 bg-slate-950 border-t border-slate-800 flex items-center gap-2"
+          className="p-4 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={`Ask StratIQ about scaling ${activeName}...`}
-            disabled={isTyping}
-            className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            disabled={isStreaming}
+            className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-          <button
-            type="submit"
-            disabled={!input.trim() || isTyping}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-xl transition disabled:opacity-50 shadow-md shadow-indigo-600/20"
-          >
-            <Send size={16} />
-          </button>
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={handleStopStreaming}
+              className="bg-slate-700 hover:bg-slate-600 text-white p-3 rounded-xl transition-colors shrink-0 cursor-pointer"
+              title="Stop generating"
+              aria-label="Stop generating"
+            >
+              <Square size={16} />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white p-3 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+              title="Send message"
+              aria-label="Send message"
+            >
+              <Send size={16} />
+            </button>
+          )}
         </form>
       )}
     </div>

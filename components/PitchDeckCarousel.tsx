@@ -36,7 +36,7 @@ import {
   generateAllSlideBackgrounds, 
   SlideVisual 
 } from '../services/slideVisualsService';
-import { SlideData } from '../services/slidesExportService';
+import { SlideData, downloadPitchDeckPdf } from '../services/slidesExportService';
 
 interface PitchDeckCarouselProps {
   strategy: StrategyResponse;
@@ -480,6 +480,20 @@ export const PitchDeckCarousel: React.FC<PitchDeckCarouselProps> = ({
                 ? `Generating Visuals (${visualProgress?.completed}/${visualProgress?.total})...`
                 : 'Auto-Generate Visuals'}
             </span>
+          </button>
+
+          {/* Direct Download 16:9 PDF Pitch Deck */}
+          <button
+            onClick={() => {
+              const name = strategy.brandIdentity?.companyNameSuggestions?.[0] || 'Venture Concept';
+              downloadPitchDeckPdf(name, exportableSlides, { theme: 'dark', includeSpeakerNotes: true });
+              showToast('Downloaded widescreen PDF pitch deck!', 'success', 'download');
+            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition-all cursor-pointer"
+            title="Download all slides as a 16:9 widescreen PDF deck"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download PDF</span>
           </button>
 
           {/* Export to Google Slides */}

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award, TrendingUp, ShieldCheck, Target, DollarSign, Zap, AlertCircle } from 'lucide-react';
 import { BusinessScoreBreakdown } from '../types';
+import { AnimatedCounter } from './AnimatedCounter';
 
 interface BusinessScoreCardProps {
   scoreData?: BusinessScoreBreakdown;
@@ -41,10 +42,26 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
     { name: 'Growth & Scalability', val: growth, icon: TrendingUp, desc: 'Viral expansion & market replication capability' },
   ];
 
-  // SVG circle calculation
+  // SVG circle calculation with smooth mount animation
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (overall / 100) * circumference;
+  const [animatedPct, setAnimatedPct] = useState(0);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setAnimatedPct(overall);
+      return;
+    }
+    const id = requestAnimationFrame(() => {
+      setAnimatedPct(overall);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [overall]);
+
+  const strokeDashoffset = circumference - (animatedPct / 100) * circumference;
 
   return (
     <div className="bg-gray-800/90 backdrop-blur-md rounded-2xl border border-gray-700/80 p-6 md:p-8 shadow-xl">
@@ -64,10 +81,9 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
           </p>
         </div>
 
-        {/* Rating Badge */}
-        <div className={`px-4 py-2 rounded-full border text-sm font-semibold flex items-center gap-2 shrink-0 ${rating.bg} ${rating.color}`}>
-          <span className="w-2 h-2 rounded-full bg-current animate-pulse"></span>
-          <span>{rating.label}</span>
+        {/* Rating label */}
+        <div className={`px-4 py-1.5 rounded-lg border text-sm font-semibold shrink-0 ${rating.bg} ${rating.color}`}>
+          {rating.label}
         </div>
       </div>
 
@@ -80,7 +96,7 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
                 cx="70"
                 cy="70"
                 r={radius}
-                className="stroke-gray-800"
+                className="stroke-slate-700/60"
                 strokeWidth="12"
                 fill="transparent"
               />
@@ -88,7 +104,7 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
                 cx="70"
                 cy="70"
                 r={radius}
-                className="stroke-indigo-500 transition-all duration-1000 ease-out"
+                className="stroke-indigo-500 transition-[stroke-dashoffset] duration-1000 ease-out"
                 strokeWidth="12"
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
@@ -97,8 +113,10 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
               />
             </svg>
             <div className="absolute flex flex-col items-center justify-center text-center">
-              <span className="text-4xl font-black text-white tracking-tight">{overall}</span>
-              <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">out of 100</span>
+              <span className="text-4xl font-black font-mono text-white tracking-tight">
+                <AnimatedCounter value={overall} duration={1050} />
+              </span>
+              <span className="text-xs text-slate-300 font-medium tracking-wide">out of 100</span>
             </div>
           </div>
 
@@ -114,9 +132,9 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
 
         {/* Right: Dimension Bars */}
         <div className="lg:col-span-8 space-y-4">
-          {dimensions.map((dim) => {
+          {dimensions.map((dim, idx) => {
             const DimIcon = dim.icon;
-            const barColor = 
+            const barColor =
               dim.val >= 80 ? 'bg-gradient-to-r from-emerald-500 to-teal-400' :
               dim.val >= 65 ? 'bg-gradient-to-r from-indigo-500 to-indigo-400' :
               'bg-gradient-to-r from-amber-500 to-amber-400';
@@ -125,18 +143,20 @@ export const BusinessScoreCard: React.FC<BusinessScoreCardProps> = ({
               <div key={dim.name} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
-                    <DimIcon className="w-4 h-4 text-gray-400" />
-                    <span className="font-semibold text-gray-200">{dim.name}</span>
+                    <DimIcon className="w-4 h-4 text-slate-300" />
+                    <span className="font-semibold text-slate-100">{dim.name}</span>
                   </div>
-                  <span className="font-bold text-white text-sm">{dim.val}%</span>
+                  <span className="font-bold font-mono text-white text-sm">
+                    <AnimatedCounter value={dim.val} duration={900 + idx * 90} suffix="%" />
+                  </span>
                 </div>
-                <div className="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-gray-700/40">
+                <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/50">
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ${barColor}`}
-                    style={{ width: `${dim.val}%` }}
+                    className={`h-full rounded-full transition-all duration-1000 ease-out ${barColor}`}
+                    style={{ width: `${animatedPct > 0 ? dim.val : 0}%` }}
                   />
                 </div>
-                <p className="text-xs text-gray-400 leading-tight">{dim.desc}</p>
+                <p className="text-xs text-slate-300 leading-tight">{dim.desc}</p>
               </div>
             );
           })}

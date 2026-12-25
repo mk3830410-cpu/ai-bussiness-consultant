@@ -119,36 +119,36 @@ const PricingPage: React.FC<PricingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center">
+    <div className="bg-slate-950 py-10 sm:py-14 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
       {/* Header section */}
-      <div className="text-center max-w-3xl mx-auto mb-14">
-        <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">
+      <div className="text-center max-w-3xl mx-auto mb-12">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-400">
           Transparent Pricing
         </span>
-        <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+        <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold text-white tracking-tight [text-wrap:balance]">
           Simple, Founder-Friendly Plans
         </h1>
-        <p className="mt-3 text-sm sm:text-base text-slate-400 max-w-xl mx-auto">
+        <p className="mt-3 text-sm sm:text-base text-slate-400 max-w-xl mx-auto leading-relaxed">
           Start free, upgrade when you need deeper business-building tools.
         </p>
 
         {isProActive && (
-          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
-            <ShieldCheck className="w-4 h-4 text-indigo-400" />
+          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
+            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>You currently have an active Founder Pro subscription</span>
           </div>
         )}
 
         {isTeamActive && (
-          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-semibold">
-            <ShieldCheck className="w-4 h-4 text-purple-400" />
+          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-semibold">
+            <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
             <span>You currently have an active Team Scale plan</span>
           </div>
         )}
 
         {isProPending && (
-          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-            <AlertCircle className="w-4 h-4 text-amber-400 animate-pulse" />
+          <div className="mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Payment verification pending. Please allow a few moments for Razorpay confirmation.</span>
           </div>
         )}
@@ -170,16 +170,16 @@ const PricingPage: React.FC<PricingPageProps> = ({
               <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300">
                 <Rocket className="w-5 h-5" />
               </div>
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider bg-slate-800/80 px-2.5 py-1 rounded-full">
-                Experience
+              <span className="text-xs font-medium text-slate-400">
+                Free Forever
               </span>
             </div>
 
             <h3 className="text-xl font-bold text-white">{starterPlan.name}</h3>
-            <p className="mt-1 text-xs text-slate-400 min-h-[32px]">{starterPlan.positioning}</p>
+            <p className="mt-1 text-xs text-slate-400 min-h-[34px] leading-relaxed">{starterPlan.positioning}</p>
 
             <div className="my-6">
-              <span className="text-4xl font-extrabold text-white">{starterPlan.priceDisplay}</span>
+              <span className="text-4xl font-extrabold text-white tabular-nums">{starterPlan.priceDisplay}</span>
               <span className="text-xs text-slate-400 ml-1.5">{starterPlan.period}</span>
             </div>
 
@@ -216,8 +216,8 @@ const PricingPage: React.FC<PricingPageProps> = ({
           className="relative flex flex-col rounded-2xl border-2 border-indigo-500 shadow-2xl shadow-indigo-500/15 bg-slate-900 p-7 transition-all flex-1 justify-between"
         >
           {/* Most Popular Badge */}
-          <div className="absolute -top-3.5 right-6">
-            <span className="inline-flex rounded-full bg-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-md uppercase tracking-wider">
+          <div className="absolute -top-3 right-6">
+            <span className="inline-flex rounded-md bg-indigo-600 px-3 py-0.5 text-[11px] font-bold text-white shadow-sm uppercase tracking-wider">
               Most Popular
             </span>
           </div>
@@ -227,16 +227,16 @@ const PricingPage: React.FC<PricingPageProps> = ({
               <div className="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
                 <Zap className="w-5 h-5" />
               </div>
-              <span className="text-[11px] font-semibold text-indigo-300 uppercase tracking-wider bg-indigo-950/60 border border-indigo-800/40 px-2.5 py-1 rounded-full">
-                Execution
+              <span className="text-xs font-semibold text-indigo-400">
+                Execution Suite
               </span>
             </div>
 
             <h3 className="text-xl font-bold text-white">{proPlan.name}</h3>
-            <p className="mt-1 text-xs text-slate-400 min-h-[32px]">{proPlan.positioning}</p>
+            <p className="mt-1 text-xs text-slate-400 min-h-[34px] leading-relaxed">{proPlan.positioning}</p>
 
             <div className="my-6">
-              <span className="text-4xl font-extrabold text-white">{proPlan.priceDisplay}</span>
+              <span className="text-4xl font-extrabold text-white tabular-nums">{proPlan.priceDisplay}</span>
               <span className="text-xs text-slate-400 ml-1.5">{proPlan.period}</span>
             </div>
 
@@ -284,16 +284,16 @@ const PricingPage: React.FC<PricingPageProps> = ({
               <div className="w-10 h-10 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
                 <Users className="w-5 h-5" />
               </div>
-              <span className="text-[11px] font-semibold text-purple-300 uppercase tracking-wider bg-purple-950/60 border border-purple-800/40 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-semibold text-purple-400">
                 Collaboration
               </span>
             </div>
 
             <h3 className="text-xl font-bold text-white">{teamPlan.name}</h3>
-            <p className="mt-1 text-xs text-slate-400 min-h-[32px]">{teamPlan.positioning}</p>
+            <p className="mt-1 text-xs text-slate-400 min-h-[34px] leading-relaxed">{teamPlan.positioning}</p>
 
             <div className="my-6">
-              <span className="text-4xl font-extrabold text-white">{teamPlan.priceDisplay}</span>
+              <span className="text-4xl font-extrabold text-white tabular-nums">{teamPlan.priceDisplay}</span>
               <span className="text-xs text-slate-400 ml-1.5">{teamPlan.period}</span>
             </div>
 
@@ -310,8 +310,8 @@ const PricingPage: React.FC<PricingPageProps> = ({
                     <span className="flex-1">
                       {cleanText}
                       {isComingSoon && (
-                        <span className="ml-1.5 text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-mono font-normal">
-                          Coming Soon
+                        <span className="ml-1.5 text-[10px] text-purple-300 font-medium">
+                          · Coming Soon
                         </span>
                       )}
                     </span>
@@ -365,36 +365,36 @@ const PricingPage: React.FC<PricingPageProps> = ({
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 shadow-xl">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70 shadow-lg">
+          <table className="w-full min-w-[640px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900">
-                <th className="py-4 px-6 text-xs font-bold text-slate-300 uppercase tracking-wider w-2/5">
+                <th className="py-4 px-6 text-xs font-bold text-slate-200 uppercase tracking-wider w-2/5">
                   Feature
                 </th>
-                <th className="py-4 px-6 text-center text-xs font-bold text-slate-300 uppercase tracking-wider w-1/5">
-                  Starter ($0)
+                <th className="py-4 px-6 text-center text-xs font-bold text-slate-200 uppercase tracking-wider w-1/5">
+                  Starter <span className="tabular-nums">($0)</span>
                 </th>
                 <th className="py-4 px-6 text-center text-xs font-bold text-indigo-400 uppercase tracking-wider w-1/5 bg-indigo-950/20">
-                  Founder Pro ($29)
+                  Founder Pro <span className="tabular-nums">($29)</span>
                 </th>
                 <th className="py-4 px-6 text-center text-xs font-bold text-purple-400 uppercase tracking-wider w-1/5">
-                  Team Scale ($99)
+                  Team Scale <span className="tabular-nums">($99)</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-xs">
+            <tbody className="divide-y divide-slate-800/70 text-xs">
               {PLAN_COMPARISON_ROWS.map((row, idx) => (
                 <tr 
                   key={idx} 
-                  className="hover:bg-slate-800/30 transition-colors"
+                  className="hover:bg-slate-800/40 transition-colors"
                 >
                   <td className="py-3.5 px-6 font-medium text-slate-200">
                     <div className="flex items-center gap-2">
                       <span>{row.name}</span>
                       {row.status === 'coming_soon' && (
-                        <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-mono">
-                          Coming Soon
+                        <span className="text-[10px] text-purple-300 font-medium">
+                          · Coming Soon
                         </span>
                       )}
                     </div>
@@ -405,9 +405,9 @@ const PricingPage: React.FC<PricingPageProps> = ({
                     {row.starter === true ? (
                       <Check className="w-4 h-4 text-emerald-400 mx-auto" />
                     ) : row.starter === false ? (
-                      <Minus className="w-4 h-4 text-slate-600 mx-auto" />
+                      <Minus className="w-4 h-4 text-slate-500 mx-auto" />
                     ) : (
-                      <span className="font-semibold text-slate-300">{row.starter}</span>
+                      <span className="font-semibold text-slate-200 tabular-nums">{row.starter}</span>
                     )}
                   </td>
 
@@ -416,9 +416,9 @@ const PricingPage: React.FC<PricingPageProps> = ({
                     {row.pro === true ? (
                       <Check className="w-4 h-4 text-emerald-400 mx-auto" />
                     ) : row.pro === false ? (
-                      <Minus className="w-4 h-4 text-slate-600 mx-auto" />
+                      <Minus className="w-4 h-4 text-slate-500 mx-auto" />
                     ) : (
-                      <span className="font-semibold text-indigo-300">{row.pro}</span>
+                      <span className="font-semibold text-indigo-300 tabular-nums">{row.pro}</span>
                     )}
                   </td>
 
@@ -427,9 +427,9 @@ const PricingPage: React.FC<PricingPageProps> = ({
                     {row.team === true ? (
                       <Check className="w-4 h-4 text-purple-400 mx-auto" />
                     ) : row.team === false ? (
-                      <Minus className="w-4 h-4 text-slate-600 mx-auto" />
+                      <Minus className="w-4 h-4 text-slate-500 mx-auto" />
                     ) : (
-                      <span className={`font-semibold ${row.team === 'Coming Soon' ? 'text-purple-400' : 'text-slate-300'}`}>
+                      <span className={`font-semibold tabular-nums ${row.team === 'Coming Soon' ? 'text-purple-400' : 'text-slate-200'}`}>
                         {row.team}
                       </span>
                     )}

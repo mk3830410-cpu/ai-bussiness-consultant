@@ -385,7 +385,7 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
           <div className="relative mb-8">
             <div className="w-24 h-24 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin flex items-center justify-center"></div>
             <div className="absolute inset-0 flex items-center justify-center text-indigo-400">
-              <Sparkles className="w-8 h-8 animate-pulse" />
+              <Sparkles className="w-8 h-8" />
             </div>
           </div>
 
@@ -664,11 +664,11 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-gray-400 mt-1">
+            <div className="flex items-center justify-between text-xs text-gray-400 mt-1.5">
               <span>Be as specific as possible for more accurate market and financial models.</span>
-              <div className="flex items-center gap-3">
-                <span className="text-[11px] text-gray-500">Dictation ready</span>
-                <span>{userInput.length} characters</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-[11px] text-gray-400 hidden sm:inline">Dictation ready</span>
+                <span className="tabular-nums font-mono">{userInput.length} chars</span>
               </div>
             </div>
           </div>
@@ -864,9 +864,9 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
               </p>
             </div>
 
-            {/* Plan Usage Pill */}
+            {/* Plan Usage Status */}
             <div className="shrink-0">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${
                 isPaidActive 
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' 
                   : isStarterLimitReached 
@@ -875,13 +875,13 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
               }`}>
                 {isPaidActive ? (
                   <>
-                    <Sparkles className="w-3 h-3 text-emerald-400" />
-                    <span>Founder Pro • Unlimited Analyses</span>
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Founder Pro · Unlimited</span>
                   </>
                 ) : (
                   <>
-                    <Zap className="w-3 h-3 text-indigo-400" />
-                    <span>Starter Plan: {Math.max(0, 3 - analysesUsed)} / 3 Brainstorms remaining</span>
+                    <Zap className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <span className="tabular-nums">Starter: {Math.max(0, 3 - analysesUsed)}/3 left</span>
                   </>
                 )}
               </span>
@@ -1082,12 +1082,13 @@ export const AnalysisWizard: React.FC<AnalysisWizardProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={isLoading || (mode === 'visual' && !image && isPaidActive)}
-              className={`px-8 py-3.5 text-white font-extrabold rounded-full text-base transition-all duration-300 shadow-xl flex items-center gap-2.5 transform hover:scale-105 disabled:scale-100 disabled:opacity-60 ${
+              className={`px-7 py-3 text-white font-semibold rounded-xl text-sm transition-colors shadow-lg flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isStarterLimitReached || (!isPaidActive && (mode === 'deep' || mode === 'visual'))
                   ? 'bg-gradient-to-r from-amber-600 to-indigo-600 hover:from-amber-500 hover:to-indigo-500 shadow-amber-950/30'
-                  : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 hover:shadow-indigo-500/30'
+                  : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-indigo-500/20'
               }`}
             >
               {isStarterLimitReached ? (

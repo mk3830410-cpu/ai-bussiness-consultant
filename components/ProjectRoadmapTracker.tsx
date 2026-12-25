@@ -28,11 +28,11 @@ import {
   Zap,
   Info
 } from 'lucide-react';
-import { BusinessRoadmap, BuildStageId } from '../types';
+import { BuildMyBusinessRoadmap, BuildStageId } from '../types';
 import { BUILD_STAGES } from '../services/buildBusinessService';
 
 interface ProjectRoadmapTrackerProps {
-  roadmap: BusinessRoadmap;
+  roadmap: BuildMyBusinessRoadmap;
   activeStageId: BuildStageId;
   onSelectStage: (stageId: BuildStageId) => void;
   onToggleStatus?: (stageId: BuildStageId, status: 'not_started' | 'in_progress' | 'completed') => void;
@@ -52,18 +52,21 @@ interface MilestoneTimelinePoint {
   category: string;
 }
 
-// Stage effort estimates in working days
+// Stage effort estimates in working days across all 12 roadmap stages
+const DEFAULT_STAGE_EFFORT = { days: 7, weeks: 'TBD', weekNum: 1 };
 const STAGE_EFFORTS: Record<BuildStageId, { days: number; weeks: string; weekNum: number }> = {
-  validation: { days: 7, weeks: 'W1 - W2', weekNum: 2 },
-  customer: { days: 10, weeks: 'W3 - W4', weekNum: 4 },
-  business_model: { days: 8, weeks: 'W5 - W6', weekNum: 6 },
-  pricing: { days: 6, weeks: 'W7 - W8', weekNum: 8 },
-  brand: { days: 9, weeks: 'W9 - W10', weekNum: 10 },
-  marketing: { days: 14, weeks: 'W11 - W14', weekNum: 14 },
+  idea: { days: 4, weeks: 'W1', weekNum: 1 },
+  validation: { days: 6, weeks: 'W1 - W2', weekNum: 2 },
+  customer: { days: 8, weeks: 'W3 - W4', weekNum: 4 },
+  business_model: { days: 7, weeks: 'W5 - W6', weekNum: 6 },
+  pricing: { days: 6, weeks: 'W7', weekNum: 7 },
+  brand: { days: 8, weeks: 'W8 - W9', weekNum: 9 },
+  website: { days: 10, weeks: 'W10 - W11', weekNum: 11 },
+  marketing: { days: 12, weeks: 'W12 - W14', weekNum: 14 },
   operations: { days: 8, weeks: 'W15 - W16', weekNum: 16 },
   launch: { days: 10, weeks: 'W17 - W18', weekNum: 18 },
-  customers: { days: 14, weeks: 'W19 - W21', weekNum: 21 },
-  growth: { days: 14, weeks: 'W22 - W24', weekNum: 24 }
+  customers: { days: 12, weeks: 'W19 - W21', weekNum: 21 },
+  growth: { days: 14, weeks: 'W22 - W24', weekNum: 24 },
 };
 
 export const ProjectRoadmapTracker: React.FC<ProjectRoadmapTrackerProps> = ({
@@ -73,32 +76,36 @@ export const ProjectRoadmapTracker: React.FC<ProjectRoadmapTrackerProps> = ({
   onToggleStatus
 }) => {
   const [chartView, setChartView] = useState<'progression' | 'effort'>('progression');
+  const completedStages = roadmap?.completedStages || [];
+  const stagesMap = roadmap?.stages || ({} as BuildMyBusinessRoadmap['stages']);
 
-  // Compute timeline data points across stages
+  // Compute timeline data points across all stages
   const timelineData: MilestoneTimelinePoint[] = useMemo(() => {
+    const total = Math.max(1, BUILD_STAGES.length);
+    const completedWeight = 100 / total;
+    const inProgressWeight = completedWeight * 0.4;
     let completedAccumulator = 0;
 
     return BUILD_STAGES.map((stage, idx) => {
-      const stageData = roadmap.stages[stage.id];
-      const isCompleted = roadmap.completedStages.includes(stage.id) || stageData?.status === 'completed';
+      const stageData = stagesMap[stage.id];
+      const isCompleted = completedStages.includes(stage.id) || stageData?.status === 'completed';
       const isInProgress = stageData?.status === 'in_progress';
-      const meta = STAGE_EFFORTS[stage.id];
+      const meta = STAGE_EFFORTS[stage.id] || DEFAULT_STAGE_EFFORT;
 
-      // Weight completion: completed = 10%, in_progress = 4%
       if (isCompleted) {
-        completedAccumulator += 10;
+        completedAccumulator += completedWeight;
       } else if (isInProgress) {
-        completedAccumulator += 4;
+        completedAccumulator += inProgressWeight;
       }
 
-      const plannedPercent = (idx + 1) * 10;
-      const actualPercent = Math.min(100, completedAccumulator);
+      const plannedPercent = Math.round(((idx + 1) / total) * 100);
+      const actualPercent = Math.min(100, Math.round(completedAccumulator));
 
       const status = isCompleted ? 'completed' : isInProgress ? 'in_progress' : 'not_started';
 
       return {
         id: stage.id,
-        stageNumber: stage.stageNumber,
+        stageNumber: Number(stage.stageNumber) || idx + 1,
         name: stage.title,
         shortName: `S${stage.stageNumber}: ${stage.title.split(' ')[0]}`,
         timeframe: meta.weeks,
@@ -110,29 +117,29 @@ export const ProjectRoadmapTracker: React.FC<ProjectRoadmapTrackerProps> = ({
         category: stage.category
       };
     });
-  }, [roadmap]);
+  }, [completedStages, stagesMap]);
 
   // Overall calculations
   const totalStages = BUILD_STAGES.length;
-  const completedCount = roadmap.completedStages.length;
-  const inProgressCount = Object.values(roadmap.stages).filter(s => s.status === 'in_progress').length;
-  const overallPercent = Math.round((completedCount / totalStages) * 100);
+  const completedCount = completedStages.length;
+  const inProgressCount = Object.values(stagesMap).filter((s: any) => s?.status === 'in_progress').length;
+  const overallPercent = Math.round((completedCount / Math.max(1, totalStages)) * 100);
 
   const totalEffortDays = useMemo(() => {
-    return Object.values(STAGE_EFFORTS).reduce((acc, curr) => acc + curr.days, 0);
+    return BUILD_STAGES.reduce((acc, s) => acc + (STAGE_EFFORTS[s.id]?.days ?? DEFAULT_STAGE_EFFORT.days), 0);
   }, []);
 
   const completedEffortDays = useMemo(() => {
     return BUILD_STAGES.reduce((acc, s) => {
-      const isCompleted = roadmap.completedStages.includes(s.id);
-      return isCompleted ? acc + STAGE_EFFORTS[s.id].days : acc;
+      const isCompleted = completedStages.includes(s.id);
+      return isCompleted ? acc + (STAGE_EFFORTS[s.id]?.days ?? DEFAULT_STAGE_EFFORT.days) : acc;
     }, 0);
-  }, [roadmap.completedStages]);
+  }, [completedStages]);
 
   // Find next critical uncompleted milestone
   const nextMilestone = useMemo(() => {
-    return BUILD_STAGES.find(s => !roadmap.completedStages.includes(s.id)) || null;
-  }, [roadmap.completedStages]);
+    return BUILD_STAGES.find(s => !completedStages.includes(s.id)) || null;
+  }, [completedStages]);
 
   // Custom Tooltip for progression chart
   const CustomProgressionTooltip = ({ active, payload, label }: any) => {

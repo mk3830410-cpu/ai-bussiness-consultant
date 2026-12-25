@@ -58,7 +58,9 @@ import {
   FileText,
   HelpCircle,
   ExternalLink,
-  Milestone
+  Milestone,
+  Lightbulb,
+  Globe
 } from 'lucide-react';
 import { ProjectRoadmapTracker } from './ProjectRoadmapTracker';
 
@@ -214,13 +216,15 @@ export const BuildMyBusiness: FC<BuildMyBusinessProps> = ({
   // Stage completion percentage
   const completionPercent = Math.round((roadmap.completedStages.length / BUILD_STAGES.length) * 100);
 
-  // Icon map for the 10 stages
+  // Icon map for all 12 stages
   const stageIcons: Record<BuildStageId, React.ElementType> = {
+    idea: Lightbulb,
     validation: ShieldCheck,
     customer: Users,
     business_model: Briefcase,
     pricing: DollarSign,
     brand: Palette,
+    website: Globe,
     marketing: Megaphone,
     operations: Settings,
     launch: Rocket,
@@ -476,9 +480,7 @@ export const BuildMyBusiness: FC<BuildMyBusinessProps> = ({
               </div>
 
               <div className="p-6 bg-slate-950 rounded-2xl border border-slate-800 text-slate-200 text-sm font-sans leading-relaxed whitespace-pre-wrap overflow-x-auto">
-                <ReactMarkdown>
-                  {currentStageData.generatedOutput || generateStageOutput(activeStageId, roadmap)}
-                </ReactMarkdown>
+                {currentStageData?.generatedOutput || generateStageOutput(activeStageId, roadmap)}
               </div>
             </div>
           )}

@@ -210,24 +210,24 @@ export const SavedStrategiesView: React.FC<SavedStrategiesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {strategies.length > 0 && (
             <button
+              type="button"
               id="bulk-export-zip-btn"
               onClick={() => handleTriggerBulkExport()}
-              className="px-4 py-2.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-indigo-700 hover:from-purple-500 hover:to-indigo-600 text-white font-bold rounded-xl text-sm transition-all duration-200 shadow-md hover:shadow-purple-500/25 flex items-center gap-2 shrink-0 cursor-pointer"
+              className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition-colors shadow-sm flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
               title={isPro ? "Download all saved strategies as a single ZIP of PDFs" : "Pro Feature: Bulk export all strategies as a single ZIP archive"}
             >
-              <Archive className="w-4 h-4 text-white" />
-              <span>Bulk Export (ZIP)</span>
+              <Archive className="w-4 h-4 text-white shrink-0" />
+              <span>Export ZIP</span>
               {!isPro ? (
-                <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-400/40 flex items-center gap-1">
-                  <Crown className="w-2.5 h-2.5 text-amber-300" />
-                  PRO
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200 flex items-center gap-0.5">
+                  · <Crown className="w-2.5 h-2.5" /> PRO
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/40">
-                  {selectedIds.size > 0 ? `${selectedIds.size}` : `${strategies.length}`}
+                <span className="text-[11px] font-mono tabular-nums text-indigo-100">
+                  ({selectedIds.size > 0 ? selectedIds.size : strategies.length})
                 </span>
               )}
             </button>
@@ -235,42 +235,45 @@ export const SavedStrategiesView: React.FC<SavedStrategiesViewProps> = ({
 
           {strategies.length > 0 && (
             <button
+              type="button"
               onClick={() => {
                 setIsSelectionMode(!isSelectionMode);
                 if (isSelectionMode) setSelectedIds(new Set());
               }}
-              className={`px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                 isSelectionMode 
                   ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300 ring-1 ring-indigo-500' 
-                  : 'bg-slate-800 hover:bg-slate-750 border-slate-700 text-slate-300 hover:text-white'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300 hover:text-white'
               }`}
               title="Toggle multi-strategy selection"
             >
-              <CheckSquare className="w-4 h-4 text-indigo-400" />
-              <span className="hidden sm:inline">{isSelectionMode ? 'Cancel Selection' : 'Select'}</span>
+              <CheckSquare className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span className="hidden sm:inline">{isSelectionMode ? 'Cancel' : 'Select'}</span>
             </button>
           )}
 
           {strategies.length >= 2 && (
             <button
+              type="button"
               onClick={() => {
                 setCompareInitialA(strategies[0]?.id);
                 setCompareInitialB(strategies[1]?.id);
                 setComparing(true);
               }}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-750 text-indigo-300 hover:text-white border border-slate-700 hover:border-indigo-500/50 font-semibold rounded-xl text-sm transition-all duration-200 shadow-sm flex items-center gap-2 shrink-0 cursor-pointer"
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-slate-700 hover:border-indigo-500/50 font-semibold rounded-xl text-xs sm:text-sm transition-colors shadow-sm flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
               title="Compare two strategies side-by-side in split screen"
             >
-              <ArrowLeftRight className="w-4 h-4 text-indigo-400" />
-              <span>Split-Screen Compare</span>
+              <ArrowLeftRight className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span>Compare</span>
             </button>
           )}
 
           <button
+            type="button"
             onClick={onCreateNew}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-sm transition-all duration-200 shadow-md hover:shadow-indigo-500/20 flex items-center gap-2 shrink-0"
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition-colors shadow-sm flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>New Analysis</span>
           </button>
         </div>
@@ -407,12 +410,12 @@ export const SavedStrategiesView: React.FC<SavedStrategiesViewProps> = ({
                           )}
                         </button>
                       )}
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-950 text-slate-300 border border-slate-800 truncate max-w-[150px]">
+                      <span className="text-xs font-medium text-slate-400 truncate max-w-[155px]">
                         {strategy.industry}
                       </span>
                     </div>
 
-                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusInfo.bg}`}>
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${statusInfo.bg}`}>
                       {statusInfo.label}
                     </span>
                   </div>
@@ -467,24 +470,24 @@ export const SavedStrategiesView: React.FC<SavedStrategiesViewProps> = ({
                     <div className="flex items-center gap-2">
                       <Award className="w-4 h-4 text-indigo-400 shrink-0" />
                       <div>
-                        <span className="text-[10px] text-slate-500 block uppercase font-medium">Opportunity</span>
-                        <span className="text-xs font-bold text-white">{score}/100</span>
+                        <span className="text-[10px] text-slate-400 block uppercase font-medium">Opportunity</span>
+                        <span className="text-xs font-bold text-white tabular-nums">{score}/100</span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
                       <div>
-                        <span className="text-[10px] text-slate-500 block uppercase font-medium">Created</span>
-                        <span className="text-xs font-medium text-slate-300 truncate block">{createdAtDate}</span>
+                        <span className="text-[10px] text-slate-400 block uppercase font-medium">Created</span>
+                        <span className="text-xs font-medium text-slate-200 truncate block tabular-nums">{createdAtDate}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Last updated snippet */}
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 px-1 mb-3">
-                    <Clock size={12} className="text-slate-600" />
-                    <span>Updated: {updatedAtDate}</span>
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400 px-1 mb-3">
+                    <Clock size={12} className="text-slate-500 shrink-0" />
+                    <span className="tabular-nums">Updated {updatedAtDate}</span>
                   </div>
                 </div>
 
@@ -590,10 +593,10 @@ export const SavedStrategiesView: React.FC<SavedStrategiesViewProps> = ({
               <Archive className="w-6 h-6 text-purple-300" />
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-300 text-xs font-extrabold uppercase tracking-wider mb-2">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-purple-300 mb-1.5">
               <Crown className="w-3.5 h-3.5 text-amber-400" />
               <span>Founder Pro Feature</span>
-            </div>
+            </p>
 
             <h3 className="text-xl sm:text-2xl font-black text-white">
               Bulk PDF ZIP Export

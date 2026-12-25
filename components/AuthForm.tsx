@@ -336,8 +336,8 @@ export const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode, onClose, 
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-slate-800" />
               </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-slate-900 px-3 text-slate-500">Or continue with</span>
+              <div className="relative flex justify-center text-xs uppercase tracking-wider">
+                <span className="bg-slate-900 px-3 text-slate-400">Or continue with</span>
               </div>
             </div>
 
@@ -442,11 +442,11 @@ export const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode, onClose, 
             </p>
           )}
 
-          <div className="pt-3 border-t border-slate-800/80 text-center text-[11px] text-slate-500">
+          <div className="mt-3 pt-3 border-t border-slate-800/80 text-center text-[11px] text-slate-400">
             <span>Need help signing in? Contact our support team at </span>
             <a 
               href={createSupportMailto('login')}
-              className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2 transition font-medium"
+              className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2 transition-colors font-medium"
             >
               {SUPPORT_EMAIL}
             </a>

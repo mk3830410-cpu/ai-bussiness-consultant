@@ -495,16 +495,17 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Direct One-Click Export CSV Button */}
           {ideas.length > 0 && (
             <button
+              type="button"
               id="ideas-export-csv-direct-btn"
               onClick={() => handleExportCSV(selectedIds.size === 0)}
-              className="px-3.5 py-2.5 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 font-semibold rounded-xl text-sm border border-emerald-500/40 transition-all duration-200 shadow-sm flex items-center gap-2"
+              className="px-3.5 py-2.5 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 font-semibold rounded-xl text-xs sm:text-sm border border-emerald-500/40 transition-colors shadow-sm flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               title="Export all saved business ideas as a CSV file for offline spreadsheet management"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>{selectedIds.size > 0 ? `Export CSV (${selectedIds.size})` : 'Export CSV'}</span>
             </button>
           )}
@@ -513,16 +514,17 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
           {ideas.length > 0 && (
             <div className="relative" ref={exportMenuRef}>
               <button
+                type="button"
                 id="ideas-export-dropdown-btn"
                 onClick={() => setIsExportMenuOpen(prev => !prev)}
-                className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 hover:text-white font-semibold rounded-xl text-sm border border-gray-700 transition-all duration-200 shadow-sm flex items-center gap-2"
+                className="px-3.5 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 hover:text-white font-semibold rounded-xl text-xs sm:text-sm border border-gray-700 transition-colors shadow-sm flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 title="Export business ideas as formatted JSON or CSV"
               >
-                <Download className="w-4 h-4 text-indigo-400" />
+                <Download className="w-4 h-4 text-indigo-400 shrink-0" />
                 <span>
-                  {selectedIds.size > 0 ? `More Exports (${selectedIds.size})` : `Export Options`}
+                  {selectedIds.size > 0 ? `More (${selectedIds.size})` : `Export`}
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExportMenuOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {/* Export Dropdown Menu */}
@@ -607,12 +609,13 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
 
           {/* Add New Idea Button */}
           <button
+            type="button"
             id="ideas-add-new-btn"
             onClick={handleOpenAddModal}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-sm transition-all duration-200 shadow-md flex items-center gap-2 shrink-0"
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition-colors shadow-sm flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add New Idea</span>
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Add Idea</span>
           </button>
         </div>
       </div>
@@ -872,17 +875,17 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
                         )}
                       </button>
 
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                      <span className="text-xs font-medium text-indigo-400 truncate max-w-[140px]">
                         {idea.industry}
                       </span>
 
-                      {/* Status Selector Badge */}
+                      {/* Status Selector */}
                       <div className="relative inline-block">
                         <select
                           id={`idea-status-select-${idea.id}`}
                           value={currentStatus}
                           onChange={(e) => handleStatusChange(idea, e.target.value as BusinessIdeaStatus)}
-                          className={`text-[11px] font-semibold pl-2 pr-5 py-0.5 rounded-full border ${statusMeta.bg} ${statusMeta.text} ${statusMeta.border} appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-400`}
+                          className={`text-[11px] font-semibold pl-2 pr-5 py-0.5 rounded-md border ${statusMeta.bg} ${statusMeta.text} ${statusMeta.border} appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-400`}
                           title="Click to update status"
                         >
                           <option value="new">New Idea</option>
@@ -1015,11 +1018,12 @@ export const BusinessIdeasVault: React.FC<BusinessIdeasVaultProps> = ({
                   </span>
 
                   <button
+                    type="button"
                     id={`idea-analyze-btn-${idea.id}`}
                     onClick={() => onAnalyzeIdea(idea)}
-                    className="px-3.5 py-1.5 bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
+                    className="px-3.5 py-1.5 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>Analyze Strategy</span>
                   </button>
                 </div>

@@ -17,6 +17,7 @@ import {
 import { FinancialProjection } from '../types';
 import { TrendingUp, DollarSign, Wallet, Percent, BarChart3, LineChart as LineChartIcon, Copy, Check, Activity } from 'lucide-react';
 import { useToast } from './Toast';
+import { AnimatedCounter, AnimatedCurrencyCounter } from './AnimatedCounter';
 
 interface FinancialChartsProps {
   projections: FinancialProjection[];
@@ -143,52 +144,64 @@ export const FinancialCharts: React.FC<FinancialChartsProps> = ({ projections })
     <div id="financial-projections-chart-wrapper" className="space-y-6">
       {/* Top Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-3.5 bg-gray-900/80 rounded-xl border border-gray-700/80">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-400 mb-1">
+        <div className="p-4 bg-gray-900/90 rounded-xl border border-gray-700/80">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 mb-1.5">
             <DollarSign size={15} />
             <span>Total Projected Revenue</span>
           </div>
-          <div className="text-xl font-bold text-white tracking-tight">
-            {formatCurrency(totals.totalRev)}
+          <div className="text-xl font-bold font-mono text-white tracking-tight">
+            <AnimatedCurrencyCounter value={totals.totalRev} duration={1100} />
           </div>
-          <div className="text-[11px] text-gray-400 mt-0.5">Across {chartData.length} years</div>
+          <div className="text-xs text-slate-300 mt-1">Across {chartData.length} years</div>
         </div>
 
-        <div className="p-3.5 bg-gray-900/80 rounded-xl border border-gray-700/80">
-          <div className="flex items-center gap-2 text-xs font-medium text-rose-400 mb-1">
+        <div className="p-4 bg-gray-900/90 rounded-xl border border-gray-700/80">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-400 mb-1.5">
             <Wallet size={15} />
             <span>Total Expenses / Costs</span>
           </div>
-          <div className="text-xl font-bold text-white tracking-tight">
-            {formatCurrency(totals.totalExp)}
+          <div className="text-xl font-bold font-mono text-white tracking-tight">
+            <AnimatedCurrencyCounter value={totals.totalExp} duration={1100} />
           </div>
-          <div className="text-[11px] text-gray-400 mt-0.5">Estimated expenditure</div>
+          <div className="text-xs text-slate-300 mt-1">Estimated expenditure</div>
         </div>
 
-        <div className="p-3.5 bg-gray-900/80 rounded-xl border border-gray-700/80">
-          <div className="flex items-center gap-2 text-xs font-medium text-indigo-400 mb-1">
+        <div className="p-4 bg-gray-900/90 rounded-xl border border-gray-700/80">
+          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-400 mb-1.5">
             <TrendingUp size={15} />
             <span>Net Operating Margin</span>
           </div>
-          <div className={`text-xl font-bold tracking-tight ${totals.totalProfit >= 0 ? 'text-green-400' : 'text-rose-400'}`}>
-            {formatCurrency(totals.totalProfit)}
+          <div className={`text-xl font-bold font-mono tracking-tight ${totals.totalProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+            <AnimatedCurrencyCounter value={totals.totalProfit} duration={1150} />
           </div>
-          <div className="text-[11px] text-gray-400 mt-0.5">
-            {totals.totalRev > 0
-              ? `${Math.round((totals.totalProfit / totals.totalRev) * 100)}% overall margin`
-              : 'Cumulative'}
+          <div className="text-xs text-slate-300 mt-1">
+            {totals.totalRev > 0 ? (
+              <>
+                <AnimatedCounter
+                  value={Math.round((totals.totalProfit / totals.totalRev) * 100)}
+                  duration={1000}
+                  suffix="% overall margin"
+                />
+              </>
+            ) : (
+              'Cumulative'
+            )}
           </div>
         </div>
 
-        <div className="p-3.5 bg-gray-900/80 rounded-xl border border-gray-700/80">
-          <div className="flex items-center gap-2 text-xs font-medium text-amber-400 mb-1">
+        <div className="p-4 bg-gray-900/90 rounded-xl border border-gray-700/80">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 mb-1.5">
             <Percent size={15} />
             <span>Peak YoY Growth</span>
           </div>
-          <div className="text-xl font-bold text-white tracking-tight">
-            {totals.maxGrowth > 0 ? `+${totals.maxGrowth}%` : 'Stable'}
+          <div className="text-xl font-bold font-mono text-white tracking-tight">
+            {totals.maxGrowth > 0 ? (
+              <AnimatedCounter value={totals.maxGrowth} duration={1050} prefix="+" suffix="%" />
+            ) : (
+              'Stable'
+            )}
           </div>
-          <div className="text-[11px] text-gray-400 mt-0.5">Annual acceleration</div>
+          <div className="text-xs text-slate-300 mt-1">Annual acceleration</div>
         </div>
       </div>
 

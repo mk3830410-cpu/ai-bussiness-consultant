@@ -11,7 +11,7 @@ import {
   WizardData,
   BusinessMemory
 } from './types';
-import { generateStrategy, generateLogoImage } from './services/geminiService';
+import { generateStrategyWithUsage, generateLogoImage } from './services/geminiService';
 import InputPanel from './components/InputPanel';
 import ResultsPanel from './components/ResultsPanel';
 import { Header, AppNavTab } from './components/Header';
@@ -49,6 +49,7 @@ import { WebsitePlannerView } from './components/WebsitePlannerView';
 import { MarketingBuilderView } from './components/MarketingBuilderView';
 import { SalesBuilderView } from './components/SalesBuilderView';
 import { BusinessDocumentsView } from './components/BusinessDocumentsView';
+import { PitchDeckGeneratorView } from './components/PitchDeckGeneratorView';
 import { 
   aggregateBusinessMemory, 
   fetchBusinessMemory, 
@@ -818,7 +819,7 @@ const AppContent: React.FC = () => {
 
     try {
       setCurrentWizardData(wizardData);
-      const result = await generateStrategy(selectedMode, composedText, uploadedImage);
+      const { result, usage: serverUsage } = await generateStrategyWithUsage(selectedMode, composedText, uploadedImage);
       await handleStrategyReceived(result, selectedMode, {
         businessName: wizardData.businessName,
         businessIdea: wizardData.businessIdea,
@@ -826,21 +827,29 @@ const AppContent: React.FC = () => {
         fullInputText: composedText,
       });
 
-      // Record analysis run usage in backend and Firestore
-      try {
-        const freshUsage = await recordAnalysisRun(selectedMode);
-        if (freshUsage) {
-          setUsage(freshUsage);
+      // Use authoritative server usage if already incremented by /api/ai/analyze; otherwise sync via usageService
+      if (serverUsage) {
+        setUsage(serverUsage);
+      } else {
+        try {
+          const freshUsage = await recordAnalysisRun(selectedMode);
+          if (freshUsage) {
+            setUsage(freshUsage);
+          }
+        } catch (recErr: any) {
+          console.warn('Could not record analysis usage:', recErr);
         }
-      } catch (recErr: any) {
-        console.warn('Could not record analysis usage:', recErr);
       }
 
-      showToast('Comprehensive business blueprint generated and saved to Firestore!', 'success');
+      showToast('Live business blueprint generated and saved!', 'success');
     } catch (err: any) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
-      showToast(err instanceof Error ? err.message : 'Strategy generation failed', 'error');
+      const msg = err instanceof Error ? err.message : 'An unexpected error occurred.';
+      setError(msg);
+      showToast(msg, 'error');
+      if (err?.statusCode === 403 && (err?.code === 'LIMIT_REACHED' || err?.code === 'FORBIDDEN_FEATURE')) {
+        setCurrentTab('pricing');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -1487,6 +1496,19 @@ const AppContent: React.FC = () => {
             </div>
           )}
 
+          {/* 18.5. INVESTOR PITCH DECK GENERATOR */}
+          {currentTab === 'pitch_deck' && (
+            <PitchDeckGeneratorView
+              activeStrategy={activeStrategy}
+              analysisResult={analysisResult}
+              savedStrategies={savedStrategies}
+              businessMemory={businessMemory}
+              teamMembers={teamMembers}
+              founderName={userProfile?.displayName || user?.displayName || 'Founder'}
+              onStartNewAnalysis={() => handleNavigateTab('new_analysis')}
+            />
+          )}
+
           {/* 19. ADMIN DASHBOARD */}
           {currentTab === 'admin' && (
             <div className="animate-fadeIn">
@@ -1498,52 +1520,44 @@ const AppContent: React.FC = () => {
         </main>
       </div>
 
-      {/* Modern SaaS Executive Footer with Support & Feedback */}
-      <footer className="border-t border-slate-800/80 bg-slate-950/80 backdrop-blur-md py-8 text-xs text-slate-400 mt-16 transition-colors">
-        <div className="container mx-auto px-4 max-w-7xl">
+      {/* Footer */}
+      <footer className="border-t border-slate-800/80 bg-slate-950/90 backdrop-blur-md py-8 text-xs text-slate-400 mt-16 transition-colors">
+        <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-slate-800/60">
             {/* Left: Brand Identity */}
-            <div className="flex items-center gap-3">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-sm shadow-indigo-600/30">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0">
                 <BrainCircuit className="w-4 h-4" />
               </div>
               <div className="text-left">
                 <span className="font-bold text-white text-sm tracking-tight">
                   Strat<span className="text-indigo-400">IQ</span>
                 </span>
-                <p className="text-[11px] text-slate-500">Autonomous Venture Intelligence & Strategy</p>
+                <p className="text-[11px] text-slate-400">AI Business Strategy &amp; Execution</p>
               </div>
             </div>
 
-            {/* Middle: Support & Direct Mailto Section */}
-            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-slate-500 font-medium">Support:</span>
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('StratIQ Support — Account Help')}`}
-                  className="text-slate-300 hover:text-white font-semibold inline-flex items-center gap-1.5 transition-colors group"
-                  aria-label={`Email support at ${SUPPORT_EMAIL}`}
-                  title={`Send email to ${SUPPORT_EMAIL}`}
-                >
-                  <Mail className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform" />
-                  <span className="underline decoration-slate-700 hover:decoration-indigo-400 underline-offset-4">{SUPPORT_EMAIL}</span>
-                </a>
-              </div>
-
-              <span className="hidden sm:inline text-slate-700">•</span>
+            {/* Middle: Support & Feedback Links */}
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+              <a
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('StratIQ Support — Account Help')}`}
+                className="text-slate-300 hover:text-white font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                aria-label={`Email support at ${SUPPORT_EMAIL}`}
+                title={`Send email to ${SUPPORT_EMAIL}`}
+              >
+                <Mail className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="underline decoration-slate-700 hover:decoration-indigo-400 underline-offset-4">{SUPPORT_EMAIL}</span>
+              </a>
 
               <button
                 type="button"
                 onClick={() => handleNavigateTab('support')}
-                className="text-slate-400 hover:text-indigo-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <LifeBuoy className="w-3.5 h-3.5 text-slate-400" />
-                <span>Help & Support</span>
+                <LifeBuoy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>Help &amp; Support</span>
               </button>
 
-              <span className="hidden sm:inline text-slate-700">•</span>
-
-              {/* Report a problem */}
               <button
                 type="button"
                 id="footer-report-problem-btn"
@@ -1551,15 +1565,12 @@ const AppContent: React.FC = () => {
                   setFeedbackInitialMode('problem');
                   setIsFeedbackOpen(true);
                 }}
-                className="text-slate-400 hover:text-rose-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="text-slate-300 hover:text-rose-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 title="Report a bug or problem"
               >
                 <span>Report a Problem</span>
               </button>
 
-              <span className="hidden sm:inline text-slate-700">•</span>
-
-              {/* Send Feedback Modal Trigger */}
               <button
                 type="button"
                 id="footer-send-feedback-btn"
@@ -1567,29 +1578,25 @@ const AppContent: React.FC = () => {
                   setFeedbackInitialMode('feedback');
                   setIsFeedbackOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 transition-all font-medium cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 hover:text-white border border-indigo-500/30 transition-colors font-medium cursor-pointer whitespace-nowrap"
                 title="Send qualitative feedback on AI strategies"
               >
-                <MessageSquareHeart className="w-3.5 h-3.5 text-indigo-400" />
+                <MessageSquareHeart className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                 <span>Send Feedback</span>
               </button>
             </div>
 
-            {/* Right: Workspace Tier & AI Model */}
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300">
-                Gemini 2.5 Flash
-              </span>
-              <span>
-                Plan: <span className="uppercase font-bold text-indigo-400">{currentPlan}</span>
-              </span>
+            {/* Right: Active Workspace Tier */}
+            <div className="flex items-center gap-2 text-xs text-slate-400 whitespace-nowrap">
+              <span>Plan:</span>
+              <span className="font-semibold text-indigo-400 capitalize">{currentPlan}</span>
             </div>
           </div>
 
           {/* Bottom Copyright */}
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
-            <p>© {new Date().getFullYear()} StratIQ — AI Business Co-Founder. Connected to Firebase Firestore.</p>
-            <p className="text-slate-600">Enterprise Grade Encryption • PCI-DSS Compliant</p>
+          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+            <p>© {new Date().getFullYear()} StratIQ. All rights reserved.</p>
+            <p className="text-slate-400">Encrypted Cloud Workspace · Secure Checkout</p>
           </div>
         </div>
       </footer>

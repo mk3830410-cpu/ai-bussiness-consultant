@@ -3,6 +3,13 @@
 // ============================================================
 require('dotenv').config();
 const crypto = require('crypto');
+const {
+  validateAnalyzeRequest,
+  validateAdvisorRequest,
+  runStrategyAnalysis,
+  streamAdvisorReply,
+  generateLogoSvg,
+} = require('./aiService');
 
 const PORT = process.env.PORT || 10000;
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -105,6 +112,7 @@ app.options('*', cors(corsOptions));
 
 // Capture raw body buffer for Razorpay webhook signature verification
 app.use(express.json({
+  limit: '16mb',
   verify: (req, res, buf) => {
     req.rawBody = buf;
   }
@@ -714,7 +722,7 @@ app.post('/api/usage/record-analysis', async (req, res, next) => {
     };
 
     const isPro = subscription?.plan === 'pro' && subscription?.status === 'active';
-    const isEnterprise = subscription?.plan === 'enterprise' && subscription?.status === 'active';
+    const isEnterprise = (subscription?.plan === 'enterprise' || subscription?.plan === 'team') && subscription?.status === 'active';
     const isPaidActive = isPro || isEnterprise;
 
     // 2. Feature Gating: Deep Dive & Visual Spark require active Founder Pro
@@ -798,7 +806,7 @@ app.post('/api/usage/record-advisor', async (req, res, next) => {
       status: 'inactive'
     };
 
-    const isPaidActive = (subscription?.plan === 'pro' || subscription?.plan === 'enterprise') && subscription?.status === 'active';
+    const isPaidActive = (subscription?.plan === 'pro' || subscription?.plan === 'enterprise' || subscription?.plan === 'team') && subscription?.status === 'active';
 
     let usage = usageDoc.exists ? usageDoc.data() : null;
     if (!usage || usage.periodMonth !== currentPeriod) {
@@ -899,6 +907,201 @@ app.post('/api/entitlements/verify', async (req, res, next) => {
       entitled: true,
       plan: isTeam ? 'team' : 'pro'
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
+// LIVE GEMINI AI PROXY ROUTES (AUTH + ENTITLEMENT ENFORCED)
+// ============================================================
+const aiRateBuckets = new Map();
+function enforceAiRateLimit(key, maxRequests, windowMs) {
+  const now = Date.now();
+  const timestamps = (aiRateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+  if (timestamps.length >= maxRequests) {
+    const err = new Error('Too many AI requests. Please wait a minute before trying again.');
+    err.statusCode = 429;
+    throw err;
+  }
+  timestamps.push(now);
+  aiRateBuckets.set(key, timestamps);
+}
+
+async function getAuthoritativeUsageContext(uid) {
+  if (!db) {
+    const err = new Error('Firestore is not initialized on the server.');
+    err.statusCode = 503;
+    throw err;
+  }
+  const currentPeriod = getCurrentMonthKey();
+  const [userDoc, usageDoc] = await Promise.all([
+    db.collection('users').doc(uid).get(),
+    db.collection('users').doc(uid).collection('usage').doc('current').get(),
+  ]);
+  const userData = userDoc.exists ? userDoc.data() : null;
+  const subscription = userData?.subscription || {
+    plan: userData?.subscriptionPlan || 'starter',
+    status: userData?.subscriptionPlan === 'pro' ? 'active' : 'inactive',
+  };
+  const isPaidActive =
+    (subscription?.plan === 'pro' || subscription?.plan === 'enterprise' || subscription?.plan === 'team') &&
+    subscription?.status === 'active';
+
+  let usage = usageDoc.exists ? usageDoc.data() : null;
+  if (!usage || usage.periodMonth !== currentPeriod) {
+    usage = {
+      periodMonth: currentPeriod,
+      analysesCount: 0,
+      advisorMessagesCount: 0,
+      lastUpdated: Date.now(),
+    };
+  }
+  return { subscription, isPaidActive, usage, currentPeriod };
+}
+
+/**
+ * POST /api/ai/analyze
+ * Runs live Gemini strategy analysis after verifying auth, plan access, and Starter quota.
+ * Increments monthly usage atomically ONLY after Gemini succeeds.
+ */
+app.post('/api/ai/analyze', async (req, res, next) => {
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    const uid = decodedToken.uid;
+    enforceAiRateLimit(`analyze:${uid}`, 10, 60_000);
+
+    const { mode, inputText, image } = validateAnalyzeRequest(req.body);
+    const { isPaidActive, usage, currentPeriod } = await getAuthoritativeUsageContext(uid);
+
+    if (!isPaidActive && (mode === 'deep' || mode === 'visual')) {
+      return res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN_FEATURE',
+        requiredPlan: 'pro',
+        feature: mode === 'deep' ? 'Deep Dive Strategy' : 'Visual Spark Analysis',
+        message: `${mode === 'deep' ? 'Deep Dive Strategies' : 'Visual Spark Analysis'} are available with Founder Pro. Upgrade to continue.`,
+      });
+    }
+
+    if (!isPaidActive && (usage.analysesCount || 0) >= 3) {
+      return res.status(403).json({
+        success: false,
+        code: 'LIMIT_REACHED',
+        requiredPlan: 'pro',
+        limit: 3,
+        currentUsage: usage.analysesCount,
+        message: 'Your Starter plan limit has been reached (3 Quick Brainstorms per month). Upgrade to Founder Pro to continue.',
+      });
+    }
+
+    const result = await runStrategyAnalysis({ mode, inputText, image });
+
+    const usageRef = db.collection('users').doc(uid).collection('usage').doc('current');
+    const updatedUsage = {
+      periodMonth: currentPeriod,
+      analysesCount: (usage.analysesCount || 0) + 1,
+      advisorMessagesCount: usage.advisorMessagesCount || 0,
+      lastUpdated: Date.now(),
+    };
+    await usageRef.set(updatedUsage, { merge: true });
+
+    return res.status(200).json({
+      success: true,
+      result,
+      usage: updatedUsage,
+      remaining: isPaidActive ? 'unlimited' : Math.max(0, 3 - updatedUsage.analysesCount),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/ai/advisor
+ * Streams live Gemini AI Co-Founder Advisor responses via SSE after enforcing Starter 5/mo limit.
+ */
+app.post('/api/ai/advisor', async (req, res) => {
+  let streamStarted = false;
+  try {
+    const decodedToken = await verifyFirebaseUser(req);
+    const uid = decodedToken.uid;
+    enforceAiRateLimit(`advisor:${uid}`, 20, 60_000);
+
+    const { question, businessContext, chatHistory } = validateAdvisorRequest(req.body);
+    const { isPaidActive, usage, currentPeriod } = await getAuthoritativeUsageContext(uid);
+
+    if (!isPaidActive && (usage.advisorMessagesCount || 0) >= 5) {
+      return res.status(403).json({
+        success: false,
+        code: 'LIMIT_REACHED',
+        requiredPlan: 'pro',
+        limit: 5,
+        currentUsage: usage.advisorMessagesCount,
+        message: 'You have reached your 5 free AI Advisor questions for this month. Upgrade to Founder Pro for priority 24/7 AI Advisor support.',
+      });
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    streamStarted = true;
+
+    const fullText = await streamAdvisorReply({
+      question,
+      businessContext,
+      chatHistory,
+      onDelta: (delta) => {
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: 'delta', text: delta })}\n\n`);
+        }
+      },
+    });
+
+    const updatedUsage = {
+      periodMonth: currentPeriod,
+      analysesCount: usage.analysesCount || 0,
+      advisorMessagesCount: (usage.advisorMessagesCount || 0) + 1,
+      lastUpdated: Date.now(),
+    };
+    await db.collection('users').doc(uid).collection('usage').doc('current').set(updatedUsage, { merge: true });
+
+    if (!res.writableEnded) {
+      res.write(
+        `data: ${JSON.stringify({
+          type: 'done',
+          content: fullText,
+          usage: updatedUsage,
+          remaining: isPaidActive ? 'unlimited' : Math.max(0, 5 - updatedUsage.advisorMessagesCount),
+        })}\n\n`
+      );
+      res.end();
+    }
+  } catch (err) {
+    const statusCode = err?.statusCode || 500;
+    const message = err?.message || 'AI Advisor request failed.';
+    if (streamStarted && !res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ type: 'error', statusCode, message })}\n\n`);
+      res.end();
+    } else if (!res.headersSent) {
+      res.status(statusCode).json({ success: false, code: err?.code, message });
+    }
+  }
+});
+
+/**
+ * POST /api/ai/logo
+ * Generates an escaped vector monogram SVG for strategy cards.
+ */
+app.post('/api/ai/logo', async (req, res, next) => {
+  try {
+    await verifyFirebaseUser(req);
+    const companyName = typeof req.body?.companyName === 'string' ? req.body.companyName.slice(0, 80) : 'StratIQ Venture';
+    const colorHex = typeof req.body?.colorHex === 'string' ? req.body.colorHex : undefined;
+    const imageBase64 = generateLogoSvg({ companyName, colorHex });
+    return res.status(200).json({ success: true, imageBase64, mimeType: 'image/svg+xml' });
   } catch (err) {
     next(err);
   }
